@@ -1,10 +1,10 @@
-# MuseLatch 0.4.5（P0 事件源可靠性与批次回执解析版）
+# MuseLatch 0.4.6（多密钥审批器版）
 
 MuseLatch 是一个面向 AI 协作场景的**唯一规则库与指令管理程序**，用于解决长期记忆污染、指令重复、规则冲突、旧指令复活与跨对话口径不一致问题。
 
 - **技术栈**：纯 Python 3 标准库 + SQLite（零第三方依赖、零 Docker、零服务器购买）
 - **许可证**：MIT（OSI 认可的开源许可证，可自由使用与商业使用，见 `LICENSE` 全文）
-- **当前状态**：`0.4.5`（P0 事件源可靠性加固版；正式只读巡查版）
+- **当前状态**：`0.4.6`（多密钥离线审批器 + Android 审批器更新；核心巡查与规则库同 0.4.5）
 
 ---
 
@@ -24,12 +24,24 @@ MuseLatch 是一个面向 AI 协作场景的**唯一规则库与指令管理程�
 
 ---
 
+## 0.4.6 多密钥审批器（一个审批器管多把钥匙）
+
+离线签批器（网页版 `offline_approver/MuseLatch-Offline-Approver.html` 与 Android 审批器，源码在 `approver_android/`）现在支持**多把钥匙**，适合一个人同时管多个 Muse 账号/多套规则库的场景：每个账号一把钥匙，互不复用。
+
+- **起名与切换**：密钥区有钥匙环列表，每把钥匙可起名（如「一号」「二号」），点「切换」换当前钥匙；顶部胶囊醒目显示「当前钥匙：昵称 · key_id」，签之前先看一眼。
+- **不覆盖**：生成新钥匙时 key_id 已存在会被拒绝，不会覆盖已有钥匙；导入旧备份是加入钥匙环，key_id 相同但公钥不同会被拒绝。
+- **签错拦截**：挑战码带 key_id 且与当前钥匙不一致时红字警告并禁用签发；钥匙环里有匹配的那把时，可一键切换过去再签。批量签批同样拦截。
+- **分别备份**：每把钥匙可单独导出备份 JSON，文件名带 key_id（如 `muselatch-key-<key_id>.json`），存到 `Documents/MuseLatchKeys/`；内容是单钥匙格式，旧版审批器也能导入。
+- **旧版升级**：旧版只有一把钥匙的用户，升级后原钥匙自动迁移为钥匙环第一把（昵称默认「一号」），不用重新生成、不用重新绑定公钥。**升级前先在旧版导出一次备份确认，再覆盖安装新版，不要卸载**——卸载会删掉 App 私有目录里的钥匙。
+- **第二个账号怎么用**：在审批器里生成第二把钥匙（起名「二号」、key_id 与第一把不同），导出备份保存；把它的公钥绑定到第二个账号的规则库。以后签哪个账号，就先切到对应昵称的钥匙再粘挑战码。
+
 ## 核心目录说明
 
 | 路径 | 用途 |
 |---|---|
 | `MuseLatch-启动器.desktop` / `start_gui.py` / `install_and_run.sh` | 普通用户图形化与一句话启动入口 |
-| `offline_approver/MuseLatch-Offline-Approver.html` | 独立设备纯离线可视化 Ed25519 签批器（零外链、私钥不入共享区） |
+| `offline_approver/MuseLatch-Offline-Approver.html` | 独立设备纯离线可视化 Ed25519 签批器（多密钥钥匙环、零外链、私钥不入共享区） |
+| `approver_android/` | Android 离线审批器源码工程（零联网权限、多密钥切换） |
 | `offline_demo/MuseLatch-0.3-Offline-Sample.html` | 零安装单文件离线演示样例（含多版本回滚与双入口提议） |
 | `muselatch/` | 唯一规则库核心（`store.py`、`auth.py`、`schema.py`、`sync.py`、`audit.py`、`patrol.py`、`patrol_rules.py`、`patrol_ingest.py`、`cli.py`） |
 | `muselatch_web.py` / `muse_adapter/` | 本地 Web 桥接服务与 Nero 风格响应式图形界面（支持手机） |

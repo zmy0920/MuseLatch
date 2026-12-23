@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.MuseLatchApprover" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:statusBarColor">#0F1420</item>
+        <item name="android:navigationBarColor">#0F1420</item>
+        <item name="android:windowBackground">#0F1420</item>
+    </style>
+</resources>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>MuseLatch 0.4.5 — 离线签批器（支持批量 · 纯离线）</title>
+<title>MuseLatch 0.4.6 — 离线签批器（多密钥 · 支持批量 · 纯离线）</title>
 <style>
   :root {
     --bg-a: #eef3ff;
@@ -422,6 +422,49 @@
   }
   .backup-meta { color: var(--ink-3); font-size: 11.5px; margin-top: 2px; }
 
+  /* Multi-key keyring */
+  .pill-danger {
+    background: var(--danger-soft);
+    color: var(--danger);
+    border-color: rgba(214, 69, 100, 0.32);
+  }
+  #key-status-pill { word-break: break-all; }
+  .keyring-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; flex-wrap: wrap; margin: 4px 0 8px;
+  }
+  .keyring-head strong { font-size: 13px; color: var(--ink); }
+  .keyring-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+  .keyring-item {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap;
+    padding: 9px 11px; border-radius: 12px;
+    background: var(--glass-strong); border: 1px solid var(--line);
+    animation: fadeInSoft 0.25s ease both;
+  }
+  .keyring-item.active {
+    border-color: rgba(14, 165, 124, 0.45);
+    background: var(--ok-soft);
+  }
+  .keyring-main { flex: 1 1 160px; min-width: 0; }
+  .keyring-nick { font-size: 14px; font-weight: 700; color: var(--ink); word-break: break-word; }
+  .keyring-kid {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px; color: var(--ink-3); word-break: break-all; margin-top: 2px;
+  }
+  .keyring-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .keyring-actions button { padding: 6px 11px; font-size: 12px; border-radius: 999px; }
+  .key-mismatch {
+    margin-top: 10px; padding: 11px 12px; border-radius: 12px;
+    background: var(--danger-soft); border: 1px solid rgba(214, 69, 100, 0.4);
+    color: #9e2742; font-size: 13px; line-height: 1.55;
+    word-break: break-word;
+  }
+  .key-mismatch .row { margin-top: 8px; }
+  .key-mismatch button { white-space: normal; word-break: break-all; text-align: left; }
+  details.key-drawer > summary { flex-wrap: wrap; }
+  details.key-drawer > summary .pill { word-break: break-all; }
+
   @media (max-width: 640px) {
     body { padding: 12px 10px 36px; }
     .card { padding: 15px; border-radius: 18px; }
@@ -452,7 +495,7 @@
     <div class="topbar">
       <div class="brand">
         <h1>MuseLatch 离线签批器</h1>
-        <div class="subtitle">0.4.5 · 单页直出批准码 · 支持多提议批量勾选</div>
+        <div class="subtitle">0.4.6 · 多密钥钥匙环 · 单页直出批准码 · 支持多提议批量勾选</div>
       </div>
       <div class="pills">
         <span class="pill">纯离线 · 零联网</span>
@@ -505,7 +548,7 @@
   <!-- Collapsible Key Management Drawer -->
   <details class="card key-drawer" id="key-drawer">
     <summary>
-      <span>密钥管理与备份（首次生成一次，日常可收起）</span>
+      <span>密钥管理与备份（多密钥钥匙环，日常可收起）</span>
       <span class="pills">
         <span class="pill pill-accent" id="drawer-key-label">展开设置</span>
         <span class="drawer-chevron">▼</span>
@@ -514,8 +557,12 @@
     <div class="drawer-body">
       <div class="row">
         <div class="field">
-          <label for="key-id">密钥标识（Key ID）</label>
-          <input type="text" id="key-id" value="example-device-ed25519-01">
+          <label for="key-nickname">钥匙昵称（生成新钥匙时填写，如：一号 / 二号）</label>
+          <input type="text" id="key-nickname" placeholder="一号">
+        </div>
+        <div class="field">
+          <label for="key-id">Key ID（生成新钥匙时填写，须与已有钥匙不同）</label>
+          <input type="text" id="key-id" placeholder="demo-key-01">
         </div>
         <div class="field">
           <label for="ttl-sec">有效期（秒，默认 300）</label>
@@ -537,15 +584,20 @@
         </div>
         <div id="backup-files-list" class="backup-list"></div>
       </div>
+      <div class="keyring-head">
+        <strong>钥匙环</strong>
+        <span class="small">点「切换」换当前钥匙；每把钥匙可单独导出备份</span>
+      </div>
+      <div id="keyring-list" class="keyring-list"></div>
       <div class="row" style="margin-bottom:10px">
-        <button type="button" class="primary" id="btn-keygen">生成新密钥对</button>
-        <button type="button" id="btn-export-key">导出私钥备份</button>
-        <button type="button" id="btn-import-trigger">导入已有私钥</button>
+        <button type="button" class="primary" id="btn-keygen">生成新钥匙</button>
+        <button type="button" id="btn-export-key">导出当前钥匙备份</button>
+        <button type="button" id="btn-import-trigger">导入已有私钥（加入钥匙环）</button>
         <input type="file" id="import-key-file" accept=".json" class="hidden">
       </div>
       <div class="row">
         <div class="field">
-          <label for="pub-key">公钥（复制到 MuseLatch 绑定）</label>
+          <label for="pub-key">当前钥匙公钥（复制到 MuseLatch 绑定）</label>
           <input type="text" id="pub-key" readonly placeholder="生成或导入后显示">
         </div>
         <div class="field" style="flex:0 0 auto;justify-content:flex-end">
@@ -553,7 +605,7 @@
         </div>
       </div>
       <div class="field" style="margin-bottom:0">
-        <label for="priv-seed">机密私钥种子（仅留本机，切勿外传）</label>
+        <label for="priv-seed">当前钥匙私钥种子（仅留本机，切勿外传）</label>
         <input type="password" id="priv-seed" placeholder="生成或导入私钥后自动填充">
       </div>
     </div>
@@ -926,6 +978,14 @@
   function signChallenge(opts) {
     const parsed = parseChallengeSummary(opts.challenge);
     const ch = parsed.challenge;
+    const challengeKeyId = ch.key_id ? String(ch.key_id).trim() : "";
+    const signingKeyId = opts.keyId ? String(opts.keyId).trim() : "";
+    if (challengeKeyId && signingKeyId && challengeKeyId !== signingKeyId) {
+      throw new Error(
+        "挑战码登记的 key_id 为「" + challengeKeyId + "」，与当前钥匙「" + signingKeyId +
+        "」不一致，已阻止签发。请先切换到 key_id 为「" + challengeKeyId + "」的钥匙再签。"
+      );
+    }
     const nowMs = opts.nowMs !== undefined ? Number(opts.nowMs) : Date.now();
     const ttlSec = Math.max(10, Number(opts.ttlSeconds || 300));
     const expiresMs = nowMs + ttlSec * 1000;
@@ -970,6 +1030,247 @@
     return Object.assign({}, payload, { signature: sig });
   }
 
+  // --- Multi-key keyring (0.4.6) ---
+  // Persisted (Android private dir, same bridge file as before) as one JSON:
+  //   { format: "muselatch-keyring/v1", active_key_id,
+  //     keys: [{ nickname, key_id, algorithm, private_seed_b64, public_key_b64 }] }
+  // Legacy single-key JSON { key_id, algorithm, private_seed_b64, public_key_b64 }
+  // is auto-migrated to the first keyring entry (nickname defaults to 一号).
+  // All keyring operations are pure: they return a new keyring and never mutate
+  // the input, so a rejected operation cannot overwrite an existing key.
+  const KEYRING_FORMAT = "muselatch-keyring/v1";
+  const NICKNAME_DEFAULTS = ["一号", "二号", "三号", "四号", "五号", "六号", "七号", "八号", "九号", "十号"];
+
+  function defaultNickname(index) {
+    return NICKNAME_DEFAULTS[index] || ("钥匙" + (index + 1));
+  }
+
+  function emptyKeyring() {
+    return { format: KEYRING_FORMAT, active_key_id: null, keys: [] };
+  }
+
+  function cloneKeyring(kr) {
+    const keys = (kr && Array.isArray(kr.keys) ? kr.keys : []).map((k) => ({
+      nickname: String(k.nickname || ""),
+      key_id: String(k.key_id || ""),
+      algorithm: "Ed25519",
+      private_seed_b64: String(k.private_seed_b64 || ""),
+      public_key_b64: String(k.public_key_b64 || ""),
+    }));
+    let active = kr && kr.active_key_id ? String(kr.active_key_id) : null;
+    if (!keys.some((k) => k.key_id === active)) active = keys.length ? keys[0].key_id : null;
+    return { format: KEYRING_FORMAT, active_key_id: active, keys };
+  }
+
+  function normalizeKeyEntry(input, opts) {
+    const o = opts || {};
+    if (!input || typeof input !== "object" || !input.private_seed_b64) {
+      throw new Error("密钥文件缺少 private_seed_b64，无法识别。");
+    }
+    if (input.algorithm && String(input.algorithm) !== "Ed25519") {
+      throw new Error("不支持的密钥算法：" + String(input.algorithm) + "（仅支持 Ed25519）。");
+    }
+    const pub = publicKeyFromPrivate(String(input.private_seed_b64));
+    if (input.public_key_b64 && String(input.public_key_b64) !== pub) {
+      throw new Error("文件中的公钥与私钥不配对，请检查是否混用了不同密钥文件。");
+    }
+    const keyId = String(input.key_id || o.fallbackKeyId || "").trim();
+    if (!keyId) throw new Error("密钥缺少 key_id，无法加入钥匙环。");
+    const nickname = String(input.nickname || o.nickname || "").trim() || defaultNickname(o.index || 0);
+    return {
+      nickname,
+      key_id: keyId,
+      algorithm: "Ed25519",
+      private_seed_b64: String(input.private_seed_b64),
+      public_key_b64: pub,
+    };
+  }
+
+  function parseKeyringOrLegacy(input) {
+    const j = typeof input === "string" ? JSON.parse(input) : input;
+    if (!j || typeof j !== "object") throw new Error("密钥数据不是有效的 JSON 对象。");
+    if (j.format === KEYRING_FORMAT || Array.isArray(j.keys)) {
+      if (!Array.isArray(j.keys)) throw new Error("钥匙环数据缺少 keys 数组。");
+      const kr = emptyKeyring();
+      j.keys.forEach((raw, i) => {
+        const entry = normalizeKeyEntry(raw, { index: i });
+        const dup = kr.keys.find((k) => k.key_id === entry.key_id);
+        if (dup) {
+          if (dup.public_key_b64 !== entry.public_key_b64) {
+            throw new Error("钥匙环中 key_id「" + entry.key_id + "」出现两把不同公钥的钥匙，已拒绝载入以免覆盖。");
+          }
+          return; // identical duplicate: keep the first copy
+        }
+        kr.keys.push(entry);
+      });
+      const want = j.active_key_id ? String(j.active_key_id) : null;
+      kr.active_key_id = kr.keys.some((k) => k.key_id === want)
+        ? want
+        : (kr.keys.length ? kr.keys[0].key_id : null);
+      return { keyring: kr, migrated: false, source: "keyring" };
+    }
+    // Legacy single-key document -> migrate to first keyring entry, never drop it.
+    const entry = normalizeKeyEntry(j, { nickname: "一号", fallbackKeyId: "key-01", index: 0 });
+    return {
+      keyring: { format: KEYRING_FORMAT, active_key_id: entry.key_id, keys: [entry] },
+      migrated: true,
+      source: "legacy",
+    };
+  }
+
+  function serializeKeyring(kr) {
+    return JSON.stringify(cloneKeyring(kr), null, 2);
+  }
+
+  function getActiveKey(kr) {
+    if (!kr || !Array.isArray(kr.keys) || kr.keys.length === 0) return null;
+    return kr.keys.find((k) => k.key_id === kr.active_key_id) || kr.keys[0];
+  }
+
+  function findKey(kr, keyId) {
+    if (!kr || !Array.isArray(kr.keys)) return null;
+    return kr.keys.find((k) => k.key_id === String(keyId || "").trim()) || null;
+  }
+
+  function addKeyToKeyring(kr, entryInput, opts) {
+    const next = cloneKeyring(kr);
+    const entry = normalizeKeyEntry(entryInput, Object.assign({ index: next.keys.length }, opts || {}));
+    if (findKey(next, entry.key_id)) {
+      throw new Error("key_id「" + entry.key_id + "」已存在于钥匙环，已拒绝生成/加入，不会覆盖已有钥匙。请换一个 key_id。");
+    }
+    next.keys.push(entry);
+    next.active_key_id = entry.key_id;
+    return { keyring: next, entry };
+  }
+
+  function generateKeyInKeyring(kr, opts) {
+    const o = opts || {};
+    const base = cloneKeyring(kr);
+    let keyId = String(o.key_id || o.keyId || "").trim();
+    if (!keyId) {
+      let n = base.keys.length + 1;
+      keyId = "key-" + String(n).padStart(2, "0");
+      while (findKey(base, keyId)) { n += 1; keyId = "key-" + String(n).padStart(2, "0"); }
+    }
+    if (findKey(base, keyId)) {
+      throw new Error("key_id「" + keyId + "」已存在于钥匙环，已拒绝生成，不会覆盖已有钥匙。请换一个 key_id 再生成。");
+    }
+    const nickname = String(o.nickname || "").trim() || defaultNickname(base.keys.length);
+    const kp = generateKeypair();
+    return addKeyToKeyring(base, {
+      nickname,
+      key_id: keyId,
+      algorithm: "Ed25519",
+      private_seed_b64: kp.private_seed_b64,
+      public_key_b64: kp.public_key_b64,
+    });
+  }
+
+  function importKeyIntoKeyring(kr, docInput, opts) {
+    const o = opts || {};
+    const doc = typeof docInput === "string" ? JSON.parse(docInput) : docInput;
+    if (doc && (doc.format === KEYRING_FORMAT || Array.isArray(doc.keys))) {
+      // Importing a whole keyring merges key by key, atomically: any conflict
+      // rejects the entire import and leaves the current keyring untouched.
+      const incoming = parseKeyringOrLegacy(doc).keyring;
+      let current = cloneKeyring(kr);
+      let last = null;
+      for (const entry of incoming.keys) {
+        last = importKeyIntoKeyring(current, entry, {});
+        current = last.keyring;
+      }
+      const wantActive = incoming.active_key_id;
+      if (wantActive && findKey(current, wantActive)) current.active_key_id = wantActive;
+      return { keyring: current, entry: getActiveKey(current), action: "merged" };
+    }
+    const base = cloneKeyring(kr);
+    const entry = normalizeKeyEntry(doc, {
+      nickname: o.nickname,
+      fallbackKeyId: o.fallbackKeyId,
+      index: base.keys.length,
+    });
+    const existing = findKey(base, entry.key_id);
+    if (existing) {
+      if (existing.public_key_b64 === entry.public_key_b64) {
+        base.active_key_id = existing.key_id;
+        return { keyring: base, entry: existing, action: "switched" };
+      }
+      throw new Error(
+        "key_id「" + entry.key_id + "」已存在于钥匙环（昵称「" + existing.nickname +
+        "」）且公钥不同，已拒绝导入，不会覆盖已有钥匙。如确为另一把钥匙，请先改用不同的 key_id。"
+      );
+    }
+    base.keys.push(entry);
+    base.active_key_id = entry.key_id;
+    return { keyring: base, entry, action: "added" };
+  }
+
+  function switchActiveKey(kr, keyId) {
+    const next = cloneKeyring(kr);
+    const target = findKey(next, keyId);
+    if (!target) throw new Error("钥匙环里没有 key_id 为「" + String(keyId || "") + "」的钥匙，无法切换。");
+    next.active_key_id = target.key_id;
+    return { keyring: next, entry: target };
+  }
+
+  // Legacy single-key document for one key (compatible with old-version import).
+  function exportKeyDoc(krOrEntry, keyId) {
+    const entry = keyId !== undefined ? findKey(krOrEntry, keyId) : krOrEntry;
+    if (!entry || !entry.private_seed_b64) throw new Error("没有可导出的钥匙。");
+    return {
+      key_id: entry.key_id,
+      algorithm: "Ed25519",
+      private_seed_b64: entry.private_seed_b64,
+      public_key_b64: entry.public_key_b64,
+    };
+  }
+
+  function exportKeyFilename(entry) {
+    const safe = String((entry && entry.key_id) || "key").replace(/[^A-Za-z0-9._-]+/g, "-");
+    return "muselatch-key-" + safe + ".json";
+  }
+
+  function checkChallengeKey(kr, challengeKeyId) {
+    const expected = challengeKeyId ? String(challengeKeyId).trim() : "";
+    const current = getActiveKey(kr);
+    const matching = expected ? findKey(kr, expected) : null;
+    const blocked = Boolean(expected && (!current || current.key_id !== expected));
+    let message = "";
+    if (blocked && matching) {
+      message = "挑战码需要 key_id「" + expected + "」（钥匙「" + matching.nickname +
+        "」），当前是「" + (current ? current.nickname + " · " + current.key_id : "未加载钥匙") +
+        "」，已阻止签发。请切换到「" + matching.nickname + "」再签。";
+    } else if (blocked) {
+      message = "挑战码需要 key_id「" + expected + "」，当前是「" +
+        (current ? current.nickname + " · " + current.key_id : "未加载钥匙") +
+        "」，且钥匙环里没有这把钥匙，已阻止签发。请先导入 key_id 为「" + expected + "」的钥匙。";
+    }
+    return {
+      ok: !blocked,
+      blocked,
+      expected_key_id: expected,
+      current_key_id: current ? current.key_id : "",
+      current_nickname: current ? current.nickname : "",
+      matching_key: matching,
+      message,
+    };
+  }
+
+  function signChallengeWithKeyring(kr, challenge, opts) {
+    const o = opts || {};
+    const parsed = parseChallengeSummary(challenge);
+    const active = getActiveKey(kr);
+    if (!active) throw new Error("钥匙环为空，请先生成或导入一把钥匙。");
+    const check = checkChallengeKey(kr, parsed.challenge.key_id);
+    if (check.blocked) throw new Error(check.message);
+    return signChallenge(Object.assign({}, o, {
+      challenge: parsed.challenge,
+      privateSeedB64: active.private_seed_b64,
+      keyId: active.key_id,
+    }));
+  }
+
+
   root.MuseLatchOfflineApprover = {
     generateKeypair,
     publicKeyFromPrivate,
@@ -979,6 +1280,23 @@
     computeOperationHash,
     parseChallengeSummary,
     signChallenge,
+    KEYRING_FORMAT,
+    defaultNickname,
+    emptyKeyring,
+    cloneKeyring,
+    normalizeKeyEntry,
+    parseKeyringOrLegacy,
+    serializeKeyring,
+    getActiveKey,
+    findKey,
+    addKeyToKeyring,
+    generateKeyInKeyring,
+    importKeyIntoKeyring,
+    switchActiveKey,
+    exportKeyDoc,
+    exportKeyFilename,
+    checkChallengeKey,
+    signChallengeWithKeyring,
   };
 
   // --- Browser & Android App Native Bridge DOM wiring ---
@@ -995,16 +1313,23 @@
 
     let currentParsed = null;
     let checkedSet = new Set();
+    // Multi-key state. Without the Android bridge (plain web page) the keyring
+    // lives in memory only; export/import files are the persistence there.
+    let keyring = emptyKeyring();
+    let keyringLoadFailed = false; // stored data unreadable: never overwrite it silently
+    let challengeKeyBlocked = false;
+    let challengeMatchingKeyId = "";
+    let rerenderChallenge = null; // set in bind() once renderSummary exists
+
+    const activeKey = () => getActiveKey(keyring);
 
     const updateKeyStatusBadge = () => {
       const pill = el("key-status-pill");
       const label = el("drawer-key-label");
-      const privEl = el("priv-seed");
-      const kidEl = el("key-id");
-      const hasKey = Boolean(privEl && privEl.value.trim());
+      const cur = activeKey();
       if (pill) {
-        if (hasKey) {
-          pill.textContent = "密钥已就绪";
+        if (cur) {
+          pill.textContent = "当前钥匙：" + cur.nickname + " · " + cur.key_id;
           pill.className = "pill";
         } else {
           pill.textContent = "未加载密钥";
@@ -1012,16 +1337,55 @@
         }
       }
       if (label) {
-        label.textContent = hasKey ? ((kidEl && kidEl.value.trim()) || "已配置") : "展开设置";
+        label.textContent = cur ? ("当前：" + cur.nickname + " · " + cur.key_id) : "展开设置";
       }
     };
 
-    const buildKeyDoc = () => {
-      const priv = el("priv-seed").value.trim();
-      const pub = el("pub-key").value.trim();
-      const kid = el("key-id").value.trim();
-      if (!priv || !pub) return null;
-      return JSON.stringify({ key_id: kid, algorithm: "Ed25519", private_seed_b64: priv, public_key_b64: pub }, null, 2);
+    const renderKeyringList = () => {
+      const box = el("keyring-list");
+      if (!box) return;
+      if (!keyring.keys.length) {
+        box.innerHTML = '<div class="small">钥匙环为空：填好昵称与 Key ID 后点「生成新钥匙」，或导入已有私钥备份。</div>';
+        return;
+      }
+      const cur = activeKey();
+      box.innerHTML = keyring.keys.map((k) => {
+        const isCur = Boolean(cur && k.key_id === cur.key_id);
+        return (
+          '<div class="keyring-item' + (isCur ? " active" : "") + '">' +
+            '<div class="keyring-main">' +
+              '<div class="keyring-nick">' + esc(k.nickname) +
+                (isCur ? ' <span class="pill">当前钥匙</span>' : "") + '</div>' +
+              '<div class="keyring-kid">' + esc(k.key_id) + '</div>' +
+            '</div>' +
+            '<div class="keyring-actions">' +
+              (isCur ? "" : '<button type="button" data-switch-key="' + esc(k.key_id) + '">切换</button>') +
+              '<button type="button" data-export-key="' + esc(k.key_id) + '">导出备份</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join("");
+    };
+
+    // Reflect the active key into the display fields. The nickname / key-id
+    // inputs are a draft for the NEXT key to generate, so they are only synced
+    // on load / switch / generate / import, never while typing.
+    const syncKeyUi = (syncDraft) => {
+      const cur = activeKey();
+      if (el("priv-seed")) el("priv-seed").value = cur ? cur.private_seed_b64 : "";
+      if (el("pub-key")) el("pub-key").value = cur ? cur.public_key_b64 : "";
+      if (syncDraft) {
+        if (el("key-nickname")) el("key-nickname").value = cur ? cur.nickname : "";
+        if (el("key-id")) el("key-id").value = cur ? cur.key_id : "";
+      }
+      renderKeyringList();
+      updateKeyStatusBadge();
+    };
+
+    const buildKeyDoc = (entry) => {
+      const target = entry || activeKey();
+      if (!target) return null;
+      return JSON.stringify(exportKeyDoc(target), null, 2);
     };
 
     let lastBackupFolderPath = "";
@@ -1035,7 +1399,7 @@
       if (!b || !bar) return;
       try {
         const info = JSON.parse(b.getStorageInfo());
-        const privTxt = info.has_private_key ? "私钥已保存在 App 私有目录（下次打开自动载入）" : "尚未生成私钥（生成后将自动保存到 App 私有目录）";
+        const privTxt = info.has_private_key ? "钥匙环已保存在 App 私有目录（下次打开自动载入全部钥匙）" : "尚未生成钥匙（生成后钥匙环将自动保存到 App 私有目录）";
         const folderPath = info.backup_folder_path || info.backup_folder_label || "";
         lastBackupFolderPath = folderPath;
         bar.textContent = "Android 离线安全模式（零联网权限）：" + privTxt;
@@ -1050,7 +1414,7 @@
         if (listBox) {
           const files = Array.isArray(info.backup_files) ? info.backup_files : [];
           if (files.length === 0) {
-            listBox.innerHTML = '<div class="small">当前备份文件夹暂无私钥 JSON 备份；点击下方「导出私钥备份」即可保存。</div>';
+            listBox.innerHTML = '<div class="small">当前备份文件夹暂无私钥 JSON 备份；点击下方「导出当前钥匙备份」即可保存。</div>';
           } else {
             listBox.innerHTML = files.map((f) => {
               const dt = f.modified_ms ? formatShanghaiIso(Number(f.modified_ms)).replace("T", " ").slice(0, 19) : "";
@@ -1068,36 +1432,85 @@
       } catch (_) {}
     };
 
-    const persistKeyIfAndroid = () => {
+    const persistKeyring = () => {
       const b = bridge();
-      if (!b) return false;
-      const doc = buildKeyDoc();
-      if (!doc) return false;
+      if (!b || typeof b.saveKeyToPrivate !== "function") return false; // web: memory only
+      if (keyringLoadFailed) return false; // keep unreadable stored data untouched
       try {
-        const res = JSON.parse(b.saveKeyToPrivate(doc));
+        const res = JSON.parse(b.saveKeyToPrivate(serializeKeyring(keyring)));
         refreshAppStorageBar();
         return Boolean(res && res.ok);
       } catch (_) { return false; }
+    };
+    const persistKeyIfAndroid = persistKeyring;
+
+    const exportKeyById = (keyId) => {
+      const entry = keyId ? findKey(keyring, keyId) : activeKey();
+      if (!entry) return showMsg("尚未生成或导入钥匙，没有可导出的备份。", "err");
+      const doc = buildKeyDoc(entry);
+      const fname = exportKeyFilename(entry);
+      const b = bridge();
+      if (b && typeof b.exportKeyToBackupFolder === "function") {
+        try {
+          const res = JSON.parse(b.exportKeyToBackupFolder(fname, doc));
+          if (res && res.picking_folder) {
+            showMsg("请选择要存放备份的文件夹。", "ok");
+          } else if (res && res.ok) {
+            refreshAppStorageBar();
+            showMsg("已导出钥匙「" + entry.nickname + "」（" + entry.key_id + "）备份至：" +
+              (res.folder_path || ((res.folder_name || "MuseLatchKeys") + "/")) + (res.filename || fname), "ok");
+          } else {
+            showMsg("导出失败：" + ((res && res.message) || "请重试"), "err");
+          }
+        } catch (e) { showMsg("导出失败：" + e.message, "err"); }
+        return;
+      }
+      if (typeof Blob === "undefined" || typeof URL === "undefined" || !URL.createObjectURL) {
+        return showMsg("当前环境不支持文件下载导出，请换浏览器打开本页再导出。", "err");
+      }
+      const blob = new Blob([doc], { type: "application/json" });
+      const a = root.document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = fname;
+      a.click();
+      showMsg("已导出钥匙「" + entry.nickname + "」（" + entry.key_id + "）备份文件 " + fname + "，请妥善保存。", "ok");
+    };
+
+    const doSwitchKey = (keyId) => {
+      try {
+        const out = switchActiveKey(keyring, keyId);
+        keyring = out.keyring;
+        const saved = persistKeyring();
+        syncKeyUi(true);
+        showMsg("已切换到钥匙「" + out.entry.nickname + "」（" + out.entry.key_id + "）" +
+          (saved ? "，并保存到 App 私有目录。" : "。"), "ok");
+        if (rerenderChallenge) rerenderChallenge();
+      } catch (e) { showMsg("切换钥匙失败：" + e.message, "err"); }
     };
 
     const applyImportedKeyText = (rawText) => {
       try {
         const j = JSON.parse(String(rawText));
-        const pub = publicKeyFromPrivate(j.private_seed_b64);
-        if (j.public_key_b64 && j.public_key_b64 !== pub) {
-          throw new Error("文件中的公钥与私钥不配对，请检查是否混用了不同密钥文件。");
+        // A nickname typed in the draft field (different from the current key)
+        // names the imported key; otherwise it is auto-named 一号/二号/…
+        const draftNick = el("key-nickname") ? el("key-nickname").value.trim() : "";
+        const cur = activeKey();
+        const nickname = draftNick && (!cur || draftNick !== cur.nickname) ? draftNick : undefined;
+        const out = importKeyIntoKeyring(keyring, j, { nickname });
+        keyring = out.keyring;
+        const savedNative = persistKeyring();
+        syncKeyUi(true);
+        const where = savedNative ? "并保存到 App 私有目录" : "（网页模式仅存内存，请导出备份）";
+        if (out.action === "switched") {
+          showMsg("这把钥匙已在钥匙环中，已切换到「" + out.entry.nickname + "」（" + out.entry.key_id + "）" + where + "。", "ok");
+        } else if (out.action === "merged") {
+          showMsg("已合并导入钥匙环（共 " + keyring.keys.length + " 把），当前「" +
+            out.entry.nickname + "」（" + out.entry.key_id + "）" + where + "。", "ok");
+        } else {
+          showMsg("已导入并加入钥匙环：「" + out.entry.nickname + "」（" + out.entry.key_id +
+            "），共 " + keyring.keys.length + " 把" + where + "。", "ok");
         }
-        el("priv-seed").value = j.private_seed_b64;
-        el("pub-key").value = pub;
-        if (j.key_id) el("key-id").value = j.key_id;
-        updateKeyStatusBadge();
-        const savedNative = persistKeyIfAndroid();
-        showMsg(
-          savedNative
-            ? "已成功导入私钥并保存到 App 私有目录（Key ID: " + el("key-id").value + "）。"
-            : "已成功导入私钥并校验配对一致（Key ID: " + el("key-id").value + "）。",
-          "ok"
-        );
+        if (rerenderChallenge) rerenderChallenge();
       } catch (e) { showMsg("导入私钥失败：" + e.message, "err"); }
     };
 
@@ -1137,42 +1550,67 @@
         else showMsg("导入失败：" + ((res && res.message) || "未知错误"), "err");
       };
 
-      // Auto-load saved key on Android startup
+      // Auto-load saved keyring on Android startup; a legacy single-key file
+      // is migrated to the first keyring entry and written back as a keyring.
       const b0 = bridge();
       if (b0) {
         refreshAppStorageBar();
         try {
           const loaded = JSON.parse(b0.loadKeyFromPrivate());
           if (loaded && loaded.ok && loaded.content) {
-            const j = JSON.parse(loaded.content);
-            const pub = publicKeyFromPrivate(j.private_seed_b64);
-            el("priv-seed").value = j.private_seed_b64;
-            el("pub-key").value = pub;
-            if (j.key_id) el("key-id").value = j.key_id;
-            showMsg("已自动载入本机密钥（Key ID: " + el("key-id").value + "），可直接粘贴挑战码签批。", "ok");
+            const parsed = parseKeyringOrLegacy(loaded.content);
+            keyring = parsed.keyring;
+            const cur = activeKey();
+            if (parsed.migrated) {
+              const saved = persistKeyring();
+              showMsg("已把原有单把钥匙迁移进钥匙环：「" + cur.nickname + "」（" + cur.key_id + "）" +
+                (saved ? "，已保存为钥匙环格式。" : "（本次未能写回，下次打开会再次迁移，钥匙不会丢）。") +
+                "可直接粘贴挑战码签批。", "ok");
+            } else {
+              showMsg("已自动载入钥匙环（共 " + keyring.keys.length + " 把），当前「" +
+                cur.nickname + "」（" + cur.key_id + "），可直接粘贴挑战码签批。", "ok");
+            }
           }
-        } catch (_) {}
+        } catch (e) {
+          keyringLoadFailed = true;
+          showMsg("读取本机已保存的钥匙失败：" + e.message +
+            "。为避免覆盖原数据，本次不会写回私有目录；请先导出/备份原文件再处理。", "err");
+        }
+      } else {
+        showMsg("网页模式：钥匙环仅保存在内存，刷新页面会消失；请用导出/导入备份文件保管钥匙。", "ok");
       }
-      updateKeyStatusBadge();
+      syncKeyUi(true);
 
       el("btn-keygen").addEventListener("click", () => {
-        const kp = generateKeypair();
-        el("priv-seed").value = kp.private_seed_b64;
-        el("pub-key").value = kp.public_key_b64;
-        updateKeyStatusBadge();
-        const savedNative = persistKeyIfAndroid();
-        showMsg(
-          savedNative
-            ? "已生成 Ed25519 密钥对并保存到 App 私有目录。建议导出私钥备份，并将「公钥」复制到 MuseLatch。"
-            : "已生成 Ed25519 密钥对。请导出私钥备份，仅将「公钥」复制到 MuseLatch。",
-          "ok"
-        );
+        try {
+          const out = generateKeyInKeyring(keyring, {
+            nickname: el("key-nickname") ? el("key-nickname").value.trim() : "",
+            key_id: el("key-id").value.trim(),
+          });
+          keyring = out.keyring;
+          const savedNative = persistKeyring();
+          syncKeyUi(true);
+          showMsg(
+            "已生成新钥匙「" + out.entry.nickname + "」（" + out.entry.key_id + "）并设为当前钥匙" +
+            (savedNative
+              ? "，钥匙环已保存到 App 私有目录。建议导出这把钥匙的备份，并将公钥复制到 MuseLatch 绑定。"
+              : "。网页模式仅存内存，请立即导出备份，并将公钥复制到 MuseLatch 绑定。"),
+            "ok"
+          );
+          if (rerenderChallenge) rerenderChallenge();
+        } catch (e) { showMsg("生成新钥匙失败：" + e.message, "err"); }
       });
 
-      el("key-id").addEventListener("change", () => {
-        updateKeyStatusBadge();
-        persistKeyIfAndroid();
-      });
+      if (el("keyring-list")) {
+        el("keyring-list").addEventListener("click", (ev) => {
+          const t = ev && ev.target;
+          if (!t || !t.getAttribute) return;
+          const switchId = t.getAttribute("data-switch-key");
+          const exportId = t.getAttribute("data-export-key");
+          if (switchId) doSwitchKey(switchId);
+          else if (exportId) exportKeyById(exportId);
+        });
+      }
 
       el("btn-copy-pub").addEventListener("click", async () => {
         const pub = el("pub-key").value.trim();
@@ -1244,33 +1682,7 @@
         });
       }
 
-      el("btn-export-key").addEventListener("click", () => {
-        const doc = buildKeyDoc();
-        if (!doc) return showMsg("尚未生成或导入私钥。", "err");
-        const kid = el("key-id").value.trim() || "muselatch-key";
-        const fname = kid + "-PRIVATE-KEEP-SAFE.json";
-        const b = bridge();
-        if (b && typeof b.exportKeyToBackupFolder === "function") {
-          try {
-            const res = JSON.parse(b.exportKeyToBackupFolder(fname, doc));
-            if (res && res.picking_folder) {
-              showMsg("请选择要存放备份的文件夹。", "ok");
-            } else if (res && res.ok) {
-              refreshAppStorageBar();
-              showMsg("已导出私钥备份至：" + (res.folder_path || ((res.folder_name || "MuseLatchKeys") + "/")) + (res.filename || fname), "ok");
-            } else {
-              showMsg("导出失败：" + ((res && res.message) || "请重试"), "err");
-            }
-          } catch (e) { showMsg("导出失败：" + e.message, "err"); }
-          return;
-        }
-        const blob = new Blob([doc], { type: "application/json" });
-        const a = root.document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = fname;
-        a.click();
-        showMsg("已导出私钥备份文件，请妥善保存于本独立设备。", "ok");
-      });
+      el("btn-export-key").addEventListener("click", () => exportKeyById(null));
 
       el("btn-import-trigger").addEventListener("click", () => {
         const b = bridge();
@@ -1280,12 +1692,32 @@
 
       el("priv-seed").addEventListener("input", () => {
         const priv = el("priv-seed").value.trim();
-        if (!priv) { el("pub-key").value = ""; updateKeyStatusBadge(); return; }
+        if (!priv) { el("pub-key").value = ""; return; } // clearing the box never deletes a keyring key
         try {
-          el("pub-key").value = publicKeyFromPrivate(priv);
-          persistKeyIfAndroid();
+          const pub = publicKeyFromPrivate(priv);
+          el("pub-key").value = pub;
+          const cur = activeKey();
+          if (cur && cur.private_seed_b64 === priv) return;
+          if (cur) {
+            const next = cloneKeyring(keyring);
+            const target = findKey(next, cur.key_id);
+            target.private_seed_b64 = priv;
+            target.public_key_b64 = pub;
+            keyring = next;
+          } else {
+            const out = addKeyToKeyring(keyring, {
+              nickname: el("key-nickname") ? el("key-nickname").value.trim() : "",
+              key_id: el("key-id").value.trim(),
+              algorithm: "Ed25519",
+              private_seed_b64: priv,
+              public_key_b64: pub,
+            });
+            keyring = out.keyring;
+          }
+          persistKeyring();
+          renderKeyringList();
+          updateKeyStatusBadge();
         } catch (_) { el("pub-key").value = ""; }
-        updateKeyStatusBadge();
       });
 
       el("import-key-file").addEventListener("change", (ev) => {
@@ -1303,10 +1735,15 @@
         counter.textContent = "已勾选 " + checkedSet.size + " / " + currentParsed.batch_items.length + " 条";
         const signBtn = el("btn-sign-ch");
         if (signBtn) {
-          signBtn.textContent = checkedSet.size > 0
-            ? ("生成批准码（已选 " + checkedSet.size + " 条）")
-            : "请至少勾选 1 条";
-          signBtn.disabled = checkedSet.size === 0;
+          if (challengeKeyBlocked) {
+            signBtn.textContent = "key_id 不一致，已阻止签发";
+            signBtn.disabled = true;
+          } else {
+            signBtn.textContent = checkedSet.size > 0
+              ? ("生成批准码（已选 " + checkedSet.size + " 条）")
+              : "请至少勾选 1 条";
+            signBtn.disabled = checkedSet.size === 0;
+          }
         }
       };
 
@@ -1315,6 +1752,8 @@
         if (!raw) {
           currentParsed = null;
           checkedSet.clear();
+          challengeKeyBlocked = false;
+          challengeMatchingKeyId = "";
           const box = el("visual-summary");
           if (box) { box.innerHTML = ""; box.classList.add("hidden"); }
           const signBtn = el("btn-sign-ch");
@@ -1336,16 +1775,30 @@
             checkedSet = new Set(info.batch_items.map((it) => it.proposal_id));
           }
           const expectedKid = info.challenge && info.challenge.key_id ? String(info.challenge.key_id).trim() : "";
-          const currentKid = el("key-id").value.trim();
-          const kidMismatch = Boolean(expectedKid && currentKid && expectedKid !== currentKid);
+          const keyCheck = checkChallengeKey(keyring, expectedKid);
+          const kidMismatch = keyCheck.blocked;
+          challengeKeyBlocked = kidMismatch;
+          challengeMatchingKeyId = keyCheck.matching_key ? keyCheck.matching_key.key_id : "";
           const box = el("visual-summary");
           let html =
             '<div class="summary-grid">' +
               '<div><div class="kv-k">操作类型</div><div class="kv-v"><strong>' + esc(info.op_label) + '</strong></div></div>' +
               '<div><div class="kv-k">基准版本</div><div class="kv-v">rev #' + esc(info.base_rev) + '</div></div>' +
-              '<div><div class="kv-k">登记 Key ID</div><div class="kv-v">' + esc(expectedKid || "未指定") + (kidMismatch ? ' <strong style="color:var(--danger)">⚠ 不一致</strong>' : "") + '</div></div>' +
+              '<div><div class="kv-k">登记 Key ID</div><div class="kv-v">' + esc(expectedKid || "未指定") + (kidMismatch ? ' <strong style="color:var(--danger)">⚠ 与当前钥匙不一致</strong>' : "") + '</div></div>' +
+              '<div><div class="kv-k">当前钥匙</div><div class="kv-v">' + esc(keyCheck.current_key_id ? (keyCheck.current_nickname + " · " + keyCheck.current_key_id) : "未加载") + '</div></div>' +
               '<div><div class="kv-k">目标希</div><div class="kv-v">' + esc(info.target_hash.slice(0, 22)) + '…</div></div>' +
             '</div>';
+
+          if (kidMismatch) {
+            html +=
+              '<div class="key-mismatch" id="key-mismatch-box">' +
+                '<strong>⛔ key_id 不一致，已阻止签发。</strong>' + esc(keyCheck.message) +
+                (keyCheck.matching_key
+                  ? '<div class="row"><button type="button" class="primary" id="btn-switch-challenge-key">一键切换到「' +
+                    esc(keyCheck.matching_key.nickname) + '」（' + esc(keyCheck.matching_key.key_id) + '）</button></div>'
+                  : "") +
+              '</div>';
+          }
 
           if (info.is_batch) {
             html +=
@@ -1386,6 +1839,10 @@
           if (box.classList) box.classList.remove("fade-out");
           box.innerHTML = html;
           box.classList.remove("hidden");
+
+          if (kidMismatch && challengeMatchingKeyId && el("btn-switch-challenge-key")) {
+            el("btn-switch-challenge-key").addEventListener("click", () => doSwitchKey(challengeMatchingKeyId));
+          }
 
           if (info.is_batch) {
             const listEl = el("batch-items-list");
@@ -1428,11 +1885,14 @@
             refreshBatchCounter();
           } else {
             const signBtn = el("btn-sign-ch");
-            if (signBtn) { signBtn.textContent = "生成批准码"; signBtn.disabled = false; }
+            if (signBtn) {
+              signBtn.textContent = kidMismatch ? "key_id 不一致，已阻止签发" : "生成批准码";
+              signBtn.disabled = kidMismatch;
+            }
           }
 
           if (kidMismatch) {
-            showMsg("注意：挑战码登记的 Key ID 为「" + expectedKid + "」，与当前「" + currentKid + "」不一致，请展开密钥管理确认。", "err");
+            showMsg(keyCheck.message, "err");
           } else if (info.is_batch) {
             showMsg("已解析批量挑战码（共 " + info.batch_items.length + " 条），可逐条取消不需要的条目后点击「生成批准码」。", "ok");
           } else {
@@ -1443,6 +1903,10 @@
           showMsg("解析挑战码失败：" + e.message, "err");
           return null;
         }
+      };
+
+      rerenderChallenge = () => {
+        if (el("challenge-in") && el("challenge-in").value.trim()) renderSummary(true);
       };
 
       el("btn-paste-ch").addEventListener("click", async () => {
@@ -1492,6 +1956,8 @@
         el("receipt-out").value = "";
         currentParsed = null;
         checkedSet.clear();
+        challengeKeyBlocked = false;
+        challengeMatchingKeyId = "";
         hideSummaryWithFade(el("visual-summary"));
         const signBtn = el("btn-sign-ch");
         if (signBtn) { signBtn.textContent = "生成批准码"; signBtn.disabled = false; }
@@ -1506,6 +1972,8 @@
         if (!raw) {
           currentParsed = null;
           checkedSet.clear();
+          challengeKeyBlocked = false;
+          challengeMatchingKeyId = "";
           hideSummaryWithFade(el("visual-summary"));
           const signBtn = el("btn-sign-ch");
           if (signBtn) { signBtn.textContent = "生成批准码"; signBtn.disabled = false; }
@@ -1520,28 +1988,29 @@
       });
 
       el("btn-sign-ch").addEventListener("click", () => {
-        const priv = el("priv-seed").value.trim();
-        if (!priv) {
+        const cur = activeKey();
+        if (!cur) {
           const drawer = el("key-drawer");
           if (drawer) drawer.open = true;
-          return showMsg("请先在下方展开「密钥管理与备份」生成或导入私钥。", "err");
+          return showMsg("请先在下方展开「密钥管理与备份」生成或导入一把钥匙。", "err");
         }
         const info = renderSummary(true);
         if (!info) return;
+        if (challengeKeyBlocked) {
+          const check = checkChallengeKey(keyring, info.challenge.key_id);
+          return showMsg(check.message || "key_id 不一致，已阻止签发。", "err");
+        }
         try {
           const signOpts = {
-            challenge: info.challenge,
-            privateSeedB64: priv,
-            keyId: el("key-id").value.trim(),
             ttlSeconds: Number(el("ttl-sec").value || 300),
           };
           if (info.is_batch) {
             signOpts.selectedProposalIds = Array.from(checkedSet);
           }
-          const rcpt = signChallenge(signOpts);
+          const rcpt = signChallengeWithKeyring(keyring, info.challenge, signOpts);
           el("receipt-out").value = JSON.stringify(rcpt, null, 2);
           const extra = info.is_batch ? ("，本次包含 " + rcpt.selected_proposal_ids.length + " 条提议") : "";
-          showMsg("已离线签发批准码（ID: " + rcpt.receipt_id + extra + "），点击「复制批准码」贴回 MuseLatch 即可。", "ok");
+          showMsg("已用钥匙「" + cur.nickname + "」（" + cur.key_id + "）离线签发批准码（ID: " + rcpt.receipt_id + extra + "），点击「复制批准码」贴回 MuseLatch 即可。", "ok");
         } catch (e) { showMsg("签发失败：" + e.message, "err"); }
       });
 
