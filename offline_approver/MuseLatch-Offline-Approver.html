@@ -3,15 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>MuseLatch 0.4.6 — 离线签批器（多密钥 · 支持批量 · 纯离线）</title>
+<title>MuseLatch 0.4.7 — 离线签批器（多密钥 · 支持批量 · 纯离线）</title>
 <style>
   :root {
     --bg-a: #eef3ff;
     --bg-b: #f4edff;
     --bg-c: #e8f8f5;
-    --glass: rgba(255, 255, 255, 0.62);
-    --glass-strong: rgba(255, 255, 255, 0.78);
-    --glass-subtle: rgba(255, 255, 255, 0.45);
+    --glass: rgba(255, 255, 255, 0.88);
+    --glass-strong: rgba(255, 255, 255, 0.96);
+    --glass-subtle: rgba(248, 250, 255, 0.82);
     --line: rgba(120, 140, 195, 0.24);
     --line-strong: rgba(100, 122, 190, 0.36);
     --ink: #1e2942;
@@ -26,7 +26,7 @@
     --danger: #d64564;
     --danger-soft: rgba(214, 69, 100, 0.11);
     --radius: 20px;
-    --shadow: 0 14px 36px rgba(72, 92, 152, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    --shadow: 0 8px 24px rgba(72, 92, 152, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; min-height: 100%; }
@@ -34,14 +34,13 @@
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
     color: var(--ink);
     background: linear-gradient(135deg, var(--bg-a) 0%, var(--bg-b) 50%, var(--bg-c) 100%);
-    background-attachment: fixed;
     min-height: 100vh;
     padding: 18px 14px 48px;
     position: relative;
     overflow-x: hidden;
   }
 
-  /* Floating Ambient Bubbles */
+  /* Lightweight Ambient Bubbles (0.4.7: 3 static radial orbs for mobile WebView smoothness) */
   .ambient-bubbles {
     position: fixed;
     inset: 0;
@@ -52,44 +51,23 @@
   .ambient-bubbles span {
     position: absolute;
     border-radius: 50%;
-    filter: blur(2px);
-    opacity: 0.65;
-    will-change: transform, opacity;
-    animation: bubbleFloat 16s ease-in-out infinite;
+    opacity: 0.55;
   }
   .ambient-bubbles .b1 {
-    width: 260px; height: 260px; top: -60px; left: -60px;
-    background: radial-gradient(circle at 30% 30%, rgba(132, 169, 255, 0.55), rgba(132, 169, 255, 0.08));
-    animation-duration: 19s;
+    width: 240px; height: 240px; top: -60px; left: -60px;
+    background: radial-gradient(circle at 30% 30%, rgba(132, 169, 255, 0.45), rgba(132, 169, 255, 0));
   }
   .ambient-bubbles .b2 {
-    width: 210px; height: 210px; top: 18%; right: -50px;
-    background: radial-gradient(circle at 35% 35%, rgba(182, 148, 255, 0.52), rgba(182, 148, 255, 0.08));
-    animation-duration: 22s; animation-delay: -5s;
+    width: 210px; height: 210px; top: 22%; right: -55px;
+    background: radial-gradient(circle at 35% 35%, rgba(182, 148, 255, 0.42), rgba(182, 148, 255, 0));
   }
   .ambient-bubbles .b3 {
-    width: 170px; height: 170px; bottom: 14%; left: 6%;
-    background: radial-gradient(circle at 40% 35%, rgba(92, 224, 196, 0.48), rgba(92, 224, 196, 0.06));
-    animation-duration: 17s; animation-delay: -9s;
-  }
-  .ambient-bubbles .b4 {
-    width: 120px; height: 120px; top: 52%; left: 42%;
-    background: radial-gradient(circle at 35% 30%, rgba(255, 192, 224, 0.44), rgba(255, 192, 224, 0.05));
-    animation-duration: 21s; animation-delay: -12s;
-  }
-  .ambient-bubbles .b5 {
-    width: 230px; height: 230px; bottom: -70px; right: 8%;
-    background: radial-gradient(circle at 30% 30%, rgba(138, 180, 255, 0.48), rgba(138, 180, 255, 0.06));
-    animation-duration: 24s; animation-delay: -3s;
+    width: 200px; height: 200px; bottom: -50px; left: 8%;
+    background: radial-gradient(circle at 40% 35%, rgba(92, 224, 196, 0.4), rgba(92, 224, 196, 0));
   }
 
-  @keyframes bubbleFloat {
-    0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.6; }
-    35% { transform: translate3d(18px, -26px, 0) scale(1.06); opacity: 0.82; }
-    70% { transform: translate3d(-14px, 18px, 0) scale(0.95); opacity: 0.55; }
-  }
   @keyframes fadeInUp {
-    from { opacity: 0; transform: translate3d(0, 12px, 0); }
+    from { opacity: 0; transform: translate3d(0, 10px, 0); }
     to { opacity: 1; transform: translate3d(0, 0, 0); }
   }
   @keyframes fadeInSoft {
@@ -101,7 +79,7 @@
     to { opacity: 0; transform: translate3d(0, -6px, 0); }
   }
   .fade-out {
-    animation: fadeOutSoft 0.22s ease forwards !important;
+    animation: fadeOutSoft 0.2s ease forwards !important;
   }
 
   .wrap {
@@ -119,14 +97,10 @@
     background: var(--glass);
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    backdrop-filter: blur(22px) saturate(165%);
-    -webkit-backdrop-filter: blur(22px) saturate(165%);
     padding: 18px;
     box-shadow: var(--shadow);
-    animation: fadeInUp 0.42s ease both;
+    animation: fadeInUp 0.28s ease both;
   }
-  .card:nth-of-type(2) { animation-delay: 0.06s; }
-  .card:nth-of-type(3) { animation-delay: 0.12s; }
 
   .topbar {
     display: flex;
@@ -168,6 +142,11 @@
     color: var(--warn);
     border-color: rgba(217, 130, 24, 0.26);
   }
+  .pill-danger {
+    background: var(--danger-soft);
+    color: var(--danger);
+    border-color: rgba(214, 69, 100, 0.32);
+  }
 
   .banner {
     margin-top: 10px;
@@ -178,7 +157,8 @@
     background: rgba(91, 124, 250, 0.09);
     border: 1px solid rgba(91, 124, 250, 0.22);
     color: #2f437e;
-    animation: fadeInSoft 0.26s ease both;
+    word-break: break-word;
+    animation: fadeInSoft 0.2s ease both;
   }
   .banner.ok {
     background: var(--ok-soft);
@@ -187,7 +167,7 @@
   }
   .banner.err {
     background: var(--danger-soft);
-    border-color: rgba(214, 69, 100, 0.28);
+    border-color: rgba(214, 69, 100, 0.32);
     color: #9e2742;
   }
   .hidden { display: none !important; }
@@ -202,9 +182,20 @@
   }
   h2 { margin: 0; font-size: 15px; font-weight: 700; color: var(--ink); }
   .small { font-size: 12px; color: var(--ink-3); line-height: 1.5; }
+  .inline-err {
+    margin-top: 6px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--danger-soft);
+    border: 1px solid rgba(214, 69, 100, 0.35);
+    color: #9e2742;
+    font-size: 12.5px;
+    line-height: 1.45;
+    word-break: break-word;
+  }
 
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .field { flex: 1 1 200px; display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
+  .field { flex: 1 1 200px; display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; min-width: 0; }
   label { font-size: 12px; color: var(--ink-2); font-weight: 500; }
 
   input, textarea, select {
@@ -216,12 +207,12 @@
     padding: 10px 12px;
     font-size: 13px;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
   }
   input:focus, textarea:focus {
     outline: none;
     border-color: var(--accent);
-    background: rgba(255, 255, 255, 0.92);
+    background: #fff;
     box-shadow: 0 0 0 3px rgba(91, 124, 250, 0.16);
   }
   textarea { min-height: 98px; resize: vertical; line-height: 1.48; }
@@ -236,34 +227,25 @@
     padding: 9px 14px;
     font-size: 13px;
     font-weight: 600;
-    transition: transform 0.14s ease, box-shadow 0.18s ease, background 0.18s ease, opacity 0.18s ease;
+    transition: transform 0.12s ease, background 0.14s ease, opacity 0.14s ease;
   }
-  button:hover {
-    background: rgba(255, 255, 255, 0.94);
-    transform: translateY(-1px);
-    box-shadow: 0 6px 16px rgba(72, 92, 152, 0.12);
-  }
-  button:active { transform: translateY(0); }
+  button:hover { background: #fff; }
+  button:active { transform: scale(0.98); }
   button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
   button.primary {
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
     color: #fff;
     border-color: transparent;
-    box-shadow: 0 8px 20px rgba(91, 124, 250, 0.28);
+    box-shadow: 0 6px 16px rgba(91, 124, 250, 0.25);
   }
-  button.primary:hover {
-    background: linear-gradient(135deg, #4c6ef5, #7b52f2);
-    box-shadow: 0 10px 24px rgba(91, 124, 250, 0.34);
-  }
+  button.primary:hover { background: linear-gradient(135deg, #4c6ef5, #7b52f2); }
   button.ok-btn {
     background: linear-gradient(135deg, #10b981, #0d9488);
     color: #fff;
     border-color: transparent;
-    box-shadow: 0 8px 20px rgba(16, 185, 129, 0.26);
+    box-shadow: 0 6px 16px rgba(16, 185, 129, 0.24);
   }
-  button.ok-btn:hover {
-    background: linear-gradient(135deg, #0ea57c, #0f766e);
-  }
+  button.ok-btn:hover { background: linear-gradient(135deg, #0ea57c, #0f766e); }
   button.ghost-btn {
     padding: 5px 10px;
     font-size: 12px;
@@ -276,9 +258,9 @@
     margin-top: 12px;
     padding: 13px;
     border-radius: 15px;
-    background: rgba(255, 255, 255, 0.56);
+    background: rgba(255, 255, 255, 0.72);
     border: 1px solid var(--line);
-    animation: fadeInUp 0.28s ease both;
+    animation: fadeInSoft 0.22s ease both;
   }
   .summary-grid {
     display: grid;
@@ -307,12 +289,10 @@
     border-radius: 14px;
     background: var(--glass-strong);
     border: 1px solid var(--line);
-    transition: border-color 0.18s ease, opacity 0.2s ease, background 0.18s ease;
-    animation: fadeInSoft 0.25s ease both;
   }
   .batch-item.unchecked {
     opacity: 0.58;
-    background: rgba(240, 243, 250, 0.55);
+    background: rgba(240, 243, 250, 0.75);
     border-style: dashed;
   }
   .batch-item input[type="checkbox"] {
@@ -339,13 +319,12 @@
     color: var(--ink);
     white-space: pre-wrap;
     word-break: break-word;
-    background: rgba(238, 243, 255, 0.6);
+    background: rgba(238, 243, 255, 0.65);
     border: 1px solid rgba(120, 140, 195, 0.16);
     border-radius: 10px;
     padding: 8px 10px;
   }
 
-  /* Receipt output divider inside single-page card */
   .step-divider {
     height: 1px;
     background: linear-gradient(90deg, transparent, var(--line-strong), transparent);
@@ -365,33 +344,31 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
+    flex-wrap: wrap;
     font-size: 14.5px;
     font-weight: 700;
     color: var(--ink);
     user-select: none;
-    transition: background 0.18s ease;
   }
   details.key-drawer > summary::-webkit-details-marker { display: none; }
-  details.key-drawer > summary:hover { background: rgba(255, 255, 255, 0.35); }
+  details.key-drawer > summary .pill { word-break: break-all; }
   .drawer-chevron {
     display: inline-block;
-    transition: transform 0.22s ease;
+    transition: transform 0.18s ease;
     color: var(--ink-3);
     font-size: 12px;
   }
   details.key-drawer[open] .drawer-chevron { transform: rotate(180deg); }
   .drawer-body {
-    padding: 0 18px 18px;
+    padding: 14px 18px 18px;
     border-top: 1px solid var(--line);
-    padding-top: 14px;
-    animation: fadeInSoft 0.26s ease both;
   }
 
   .backup-panel {
     margin-bottom: 12px;
     padding: 12px 13px;
     border-radius: 14px;
-    background: rgba(255, 255, 255, 0.56);
+    background: rgba(255, 255, 255, 0.72);
     border: 1px solid var(--line);
     display: flex;
     flex-direction: column;
@@ -423,28 +400,26 @@
   .backup-meta { color: var(--ink-3); font-size: 11.5px; margin-top: 2px; }
 
   /* Multi-key keyring */
-  .pill-danger {
-    background: var(--danger-soft);
-    color: var(--danger);
-    border-color: rgba(214, 69, 100, 0.32);
-  }
   #key-status-pill { word-break: break-all; }
   .keyring-head {
     display: flex; align-items: center; justify-content: space-between;
     gap: 8px; flex-wrap: wrap; margin: 4px 0 8px;
   }
   .keyring-head strong { font-size: 13px; color: var(--ink); }
-  .keyring-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+  .keyring-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
   .keyring-item {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 10px; flex-wrap: wrap;
-    padding: 9px 11px; border-radius: 12px;
-    background: var(--glass-strong); border: 1px solid var(--line);
-    animation: fadeInSoft 0.25s ease both;
+    border-radius: 14px;
+    background: var(--glass-strong);
+    border: 1px solid var(--line);
+    padding: 10px 12px;
   }
   .keyring-item.active {
     border-color: rgba(14, 165, 124, 0.45);
-    background: var(--ok-soft);
+    background: rgba(236, 252, 246, 0.92);
+  }
+  .keyring-row {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap;
   }
   .keyring-main { flex: 1 1 160px; min-width: 0; }
   .keyring-nick { font-size: 14px; font-weight: 700; color: var(--ink); word-break: break-word; }
@@ -454,6 +429,103 @@
   }
   .keyring-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .keyring-actions button { padding: 6px 11px; font-size: 12px; border-radius: 999px; }
+
+  /* Per-key expandable detail panel */
+  .keyring-detail {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--line-strong);
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    animation: fadeInSoft 0.18s ease both;
+  }
+  .detail-block {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .detail-label {
+    font-size: 11.5px;
+    color: var(--ink-3);
+    font-weight: 600;
+  }
+  .detail-val-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .detail-mono {
+    flex: 1 1 180px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    color: var(--ink);
+    background: rgba(238, 243, 255, 0.72);
+    border: 1px solid rgba(120, 140, 195, 0.22);
+    border-radius: 9px;
+    padding: 7px 9px;
+    word-break: break-all;
+    line-height: 1.45;
+  }
+  .detail-note {
+    font-size: 11.5px;
+    color: var(--ink-3);
+    line-height: 1.45;
+  }
+  .nick-edit-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .nick-edit-row input {
+    flex: 1 1 150px;
+    padding: 8px 10px;
+    font-family: inherit;
+  }
+  .detail-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px;
+  }
+  .detail-meta-box {
+    background: rgba(255, 255, 255, 0.75);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 7px 9px;
+  }
+
+  /* Keygen rename & confirm modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: rgba(30, 41, 66, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    animation: fadeInSoft 0.18s ease both;
+  }
+  .modal-card {
+    width: 100%;
+    max-width: 440px;
+    background: #fff;
+    border: 1px solid var(--line-strong);
+    border-radius: 20px;
+    padding: 18px;
+    box-shadow: 0 18px 44px rgba(30, 41, 66, 0.22);
+    animation: fadeInUp 0.2s ease both;
+  }
+  .modal-title {
+    margin: 0 0 6px;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
   .key-mismatch {
     margin-top: 10px; padding: 11px 12px; border-radius: 12px;
     background: var(--danger-soft); border: 1px solid rgba(214, 69, 100, 0.4);
@@ -462,8 +534,6 @@
   }
   .key-mismatch .row { margin-top: 8px; }
   .key-mismatch button { white-space: normal; word-break: break-all; text-align: left; }
-  details.key-drawer > summary { flex-wrap: wrap; }
-  details.key-drawer > summary .pill { word-break: break-all; }
 
   @media (max-width: 640px) {
     body { padding: 12px 10px 36px; }
@@ -473,7 +543,7 @@
     button { padding: 10px 13px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .ambient-bubbles span, .card, .banner, .summary-box, .batch-item, .drawer-body {
+    .card, .banner, .summary-box, .keyring-detail, .modal-backdrop, .modal-card {
       animation: none !important;
       transition: none !important;
     }
@@ -485,8 +555,6 @@
   <span class="b1"></span>
   <span class="b2"></span>
   <span class="b3"></span>
-  <span class="b4"></span>
-  <span class="b5"></span>
 </div>
 
 <div class="wrap">
@@ -495,7 +563,7 @@
     <div class="topbar">
       <div class="brand">
         <h1>MuseLatch 离线签批器</h1>
-        <div class="subtitle">0.4.6 · 多密钥钥匙环 · 单页直出批准码 · 支持多提议批量勾选</div>
+        <div class="subtitle">0.4.7 · 多密钥钥匙环 · 单页直出批准码 · 支持多提议批量勾选</div>
       </div>
       <div class="pills">
         <span class="pill">纯离线 · 零联网</span>
@@ -555,20 +623,9 @@
       </span>
     </summary>
     <div class="drawer-body">
-      <div class="row">
-        <div class="field">
-          <label for="key-nickname">钥匙昵称（生成新钥匙时填写，如：一号 / 二号）</label>
-          <input type="text" id="key-nickname" placeholder="一号">
-        </div>
-        <div class="field">
-          <label for="key-id">Key ID（生成新钥匙时填写，须与已有钥匙不同）</label>
-          <input type="text" id="key-id" placeholder="demo-key-01">
-        </div>
-        <div class="field">
-          <label for="ttl-sec">有效期（秒，默认 300）</label>
-          <input type="number" id="ttl-sec" value="300" min="30" max="3600">
-        </div>
-      </div>
+      <!-- In-drawer immediate feedback banner (0.4.7) -->
+      <div id="drawer-msg" class="banner hidden" role="status" style="margin-top:0;margin-bottom:10px"></div>
+
       <div id="app-storage-bar" class="banner ok hidden" style="margin-top:0;margin-bottom:10px"></div>
       <div id="app-backup-panel" class="backup-panel hidden">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
@@ -584,17 +641,27 @@
         </div>
         <div id="backup-files-list" class="backup-list"></div>
       </div>
+
       <div class="keyring-head">
         <strong>钥匙环</strong>
-        <span class="small">点「切换」换当前钥匙；每把钥匙可单独导出备份</span>
+        <span class="small">点「详情」可看公钥/创建时间/备份状态并改昵称；点「切换」换当前钥匙</span>
       </div>
       <div id="keyring-list" class="keyring-list"></div>
-      <div class="row" style="margin-bottom:10px">
+
+      <div class="row" style="margin-bottom:12px">
         <button type="button" class="primary" id="btn-keygen">生成新钥匙</button>
         <button type="button" id="btn-export-key">导出当前钥匙备份</button>
         <button type="button" id="btn-import-trigger">导入已有私钥（加入钥匙环）</button>
         <input type="file" id="import-key-file" accept=".json" class="hidden">
       </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="ttl-sec">批准码有效期（秒，默认 300）</label>
+          <input type="number" id="ttl-sec" value="300" min="30" max="3600">
+        </div>
+      </div>
+
       <div class="row">
         <div class="field">
           <label for="pub-key">当前钥匙公钥（复制到 MuseLatch 绑定）</label>
@@ -605,11 +672,34 @@
         </div>
       </div>
       <div class="field" style="margin-bottom:0">
-        <label for="priv-seed">当前钥匙私钥种子（仅留本机，切勿外传）</label>
+        <label for="priv-seed">当前钥匙私钥种子（仅留本机，切勿外传；私钥仅支持导出备份文件，不提供明文复制）</label>
         <input type="password" id="priv-seed" placeholder="生成或导入私钥后自动填充">
       </div>
     </div>
   </details>
+</div>
+
+<!-- Key Generation Rename & Confirm Modal (0.4.7) -->
+<div id="keygen-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="keygen-modal-title">
+  <div class="modal-card">
+    <h3 class="modal-title" id="keygen-modal-title">生成新钥匙</h3>
+    <div class="small" style="margin-bottom:12px">
+      请先确认新钥匙的昵称与 Key ID。Key ID 生成后与指令库绑定，<strong>不可修改</strong>；昵称后续可随时修改。
+    </div>
+    <div class="field">
+      <label for="keygen-nick-in">钥匙昵称（必填，可自定义）</label>
+      <input type="text" id="keygen-nick-in" placeholder="例如：二号" style="font-family:inherit">
+    </div>
+    <div class="field">
+      <label for="keygen-kid-in">Key ID（必填，须与已有钥匙不同，生成后不可改）</label>
+      <input type="text" id="keygen-kid-in" placeholder="例如：key-02">
+    </div>
+    <div id="keygen-error" class="inline-err hidden" role="alert"></div>
+    <div class="row" style="margin-top:14px;justify-content:flex-end">
+      <button type="button" id="btn-keygen-cancel">取消</button>
+      <button type="button" class="primary" id="btn-keygen-confirm">确认生成</button>
+    </div>
+  </div>
 </div>
 
 <script id="offline-approver-script">
@@ -925,6 +1015,11 @@
     );
   }
 
+  function formatDisplayIso(isoStr) {
+    if (!isoStr || typeof isoStr !== "string") return "";
+    return isoStr.replace("T", " ").replace(/\+08:00$/, "");
+  }
+
   function parseChallengeSummary(rawInput) {
     let ch = typeof rawInput === "string" ? JSON.parse(rawInput) : rawInput;
     if (ch && ch.approval_challenge && typeof ch.approval_challenge === "object") ch = ch.approval_challenge;
@@ -1030,14 +1125,12 @@
     return Object.assign({}, payload, { signature: sig });
   }
 
-  // --- Multi-key keyring (0.4.6) ---
-  // Persisted (Android private dir, same bridge file as before) as one JSON:
+  // --- Multi-key keyring (0.4.6 + 0.4.7 metadata: created_at / last_exported_at) ---
+  // Persisted JSON format (backward-compatible with 0.4.6 keyring & legacy single-key):
   //   { format: "muselatch-keyring/v1", active_key_id,
-  //     keys: [{ nickname, key_id, algorithm, private_seed_b64, public_key_b64 }] }
-  // Legacy single-key JSON { key_id, algorithm, private_seed_b64, public_key_b64 }
-  // is auto-migrated to the first keyring entry (nickname defaults to 一号).
-  // All keyring operations are pure: they return a new keyring and never mutate
-  // the input, so a rejected operation cannot overwrite an existing key.
+  //     keys: [{ nickname, key_id, algorithm, private_seed_b64, public_key_b64,
+  //              created_at? (ISO string), last_exported_at? (ISO string) }] }
+  // Legacy keys without created_at/last_exported_at leave those fields absent (never fabricated).
   const KEYRING_FORMAT = "muselatch-keyring/v1";
   const NICKNAME_DEFAULTS = ["一号", "二号", "三号", "四号", "五号", "六号", "七号", "八号", "九号", "十号"];
 
@@ -1045,18 +1138,52 @@
     return NICKNAME_DEFAULTS[index] || ("钥匙" + (index + 1));
   }
 
+  function suggestNextNickname(kr) {
+    const used = new Set(((kr && Array.isArray(kr.keys)) ? kr.keys : []).map((k) => String(k.nickname || "").trim()));
+    for (let i = 0; i < 999; i++) {
+      const cand = defaultNickname(i);
+      if (!used.has(cand)) return cand;
+    }
+    return "钥匙" + (((kr && kr.keys && kr.keys.length) || 0) + 1);
+  }
+
+  function suggestNextKeyId(kr) {
+    const keys = (kr && Array.isArray(kr.keys)) ? kr.keys : [];
+    const used = new Set(keys.map((k) => String(k.key_id || "").trim()));
+    let n = keys.length + 1;
+    let cand = "key-" + String(n).padStart(2, "0");
+    while (used.has(cand)) {
+      n += 1;
+      cand = "key-" + String(n).padStart(2, "0");
+    }
+    return cand;
+  }
+
   function emptyKeyring() {
     return { format: KEYRING_FORMAT, active_key_id: null, keys: [] };
   }
 
+  function copyOptionalMeta(src, dst) {
+    if (src && typeof src.created_at === "string" && src.created_at.trim()) {
+      dst.created_at = src.created_at.trim();
+    }
+    if (src && typeof src.last_exported_at === "string" && src.last_exported_at.trim()) {
+      dst.last_exported_at = src.last_exported_at.trim();
+    }
+    return dst;
+  }
+
   function cloneKeyring(kr) {
-    const keys = (kr && Array.isArray(kr.keys) ? kr.keys : []).map((k) => ({
-      nickname: String(k.nickname || ""),
-      key_id: String(k.key_id || ""),
-      algorithm: "Ed25519",
-      private_seed_b64: String(k.private_seed_b64 || ""),
-      public_key_b64: String(k.public_key_b64 || ""),
-    }));
+    const keys = (kr && Array.isArray(kr.keys) ? kr.keys : []).map((k) => {
+      const item = {
+        nickname: String(k.nickname || ""),
+        key_id: String(k.key_id || ""),
+        algorithm: "Ed25519",
+        private_seed_b64: String(k.private_seed_b64 || ""),
+        public_key_b64: String(k.public_key_b64 || ""),
+      };
+      return copyOptionalMeta(k, item);
+    });
     let active = kr && kr.active_key_id ? String(kr.active_key_id) : null;
     if (!keys.some((k) => k.key_id === active)) active = keys.length ? keys[0].key_id : null;
     return { format: KEYRING_FORMAT, active_key_id: active, keys };
@@ -1077,13 +1204,15 @@
     const keyId = String(input.key_id || o.fallbackKeyId || "").trim();
     if (!keyId) throw new Error("密钥缺少 key_id，无法加入钥匙环。");
     const nickname = String(input.nickname || o.nickname || "").trim() || defaultNickname(o.index || 0);
-    return {
+    const out = {
       nickname,
       key_id: keyId,
       algorithm: "Ed25519",
       private_seed_b64: String(input.private_seed_b64),
       public_key_b64: pub,
     };
+    copyOptionalMeta(input, out);
+    return out;
   }
 
   function parseKeyringOrLegacy(input) {
@@ -1099,7 +1228,7 @@
           if (dup.public_key_b64 !== entry.public_key_b64) {
             throw new Error("钥匙环中 key_id「" + entry.key_id + "」出现两把不同公钥的钥匙，已拒绝载入以免覆盖。");
           }
-          return; // identical duplicate: keep the first copy
+          return;
         }
         kr.keys.push(entry);
       });
@@ -1109,7 +1238,7 @@
         : (kr.keys.length ? kr.keys[0].key_id : null);
       return { keyring: kr, migrated: false, source: "keyring" };
     }
-    // Legacy single-key document -> migrate to first keyring entry, never drop it.
+    // Legacy single-key document -> migrate to first keyring entry without fabricating created_at/last_exported_at.
     const entry = normalizeKeyEntry(j, { nickname: "一号", fallbackKeyId: "key-01", index: 0 });
     return {
       keyring: { format: KEYRING_FORMAT, active_key_id: entry.key_id, keys: [entry] },
@@ -1135,8 +1264,12 @@
   function addKeyToKeyring(kr, entryInput, opts) {
     const next = cloneKeyring(kr);
     const entry = normalizeKeyEntry(entryInput, Object.assign({ index: next.keys.length }, opts || {}));
-    if (findKey(next, entry.key_id)) {
-      throw new Error("key_id「" + entry.key_id + "」已存在于钥匙环，已拒绝生成/加入，不会覆盖已有钥匙。请换一个 key_id。");
+    const dup = findKey(next, entry.key_id);
+    if (dup) {
+      throw new Error(
+        "key_id「" + entry.key_id + "」已被钥匙「" + dup.nickname +
+        "」占用，已拒绝生成/加入，不会覆盖已有钥匙。请换一个 key_id。"
+      );
     }
     next.keys.push(entry);
     next.active_key_id = entry.key_id;
@@ -1148,30 +1281,58 @@
     const base = cloneKeyring(kr);
     let keyId = String(o.key_id || o.keyId || "").trim();
     if (!keyId) {
-      let n = base.keys.length + 1;
-      keyId = "key-" + String(n).padStart(2, "0");
-      while (findKey(base, keyId)) { n += 1; keyId = "key-" + String(n).padStart(2, "0"); }
+      keyId = suggestNextKeyId(base);
     }
-    if (findKey(base, keyId)) {
-      throw new Error("key_id「" + keyId + "」已存在于钥匙环，已拒绝生成，不会覆盖已有钥匙。请换一个 key_id 再生成。");
+    const dup = findKey(base, keyId);
+    if (dup) {
+      throw new Error(
+        "key_id「" + keyId + "」已被钥匙「" + dup.nickname +
+        "」占用，已拒绝生成，不会覆盖已有钥匙。请换一个 key_id 再生成。"
+      );
     }
-    const nickname = String(o.nickname || "").trim() || defaultNickname(base.keys.length);
+    const nickname = String(o.nickname || "").trim() || suggestNextNickname(base);
     const kp = generateKeypair();
-    return addKeyToKeyring(base, {
+    const createdIso = (typeof o.created_at === "string" && o.created_at.trim())
+      ? o.created_at.trim()
+      : formatShanghaiIso(Date.now());
+    const entryObj = {
       nickname,
       key_id: keyId,
       algorithm: "Ed25519",
       private_seed_b64: kp.private_seed_b64,
       public_key_b64: kp.public_key_b64,
-    });
+      created_at: createdIso,
+    };
+    if (typeof o.last_exported_at === "string" && o.last_exported_at.trim()) {
+      entryObj.last_exported_at = o.last_exported_at.trim();
+    }
+    return addKeyToKeyring(base, entryObj);
+  }
+
+  function renameKeyInKeyring(kr, keyId, newNickname) {
+    const nick = String(newNickname || "").trim();
+    if (!nick) throw new Error("钥匙昵称不能为空，请输入新昵称。");
+    const next = cloneKeyring(kr);
+    const target = findKey(next, keyId);
+    if (!target) throw new Error("钥匙环里没有 key_id 为「" + String(keyId || "") + "」的钥匙。");
+    target.nickname = nick;
+    return { keyring: next, entry: target };
+  }
+
+  function markKeyExported(kr, keyId, exportedAtIso) {
+    const next = cloneKeyring(kr);
+    const target = findKey(next, keyId);
+    if (!target) throw new Error("钥匙环里没有 key_id 为「" + String(keyId || "") + "」的钥匙。");
+    target.last_exported_at = (typeof exportedAtIso === "string" && exportedAtIso.trim())
+      ? exportedAtIso.trim()
+      : formatShanghaiIso(Date.now());
+    return { keyring: next, entry: target };
   }
 
   function importKeyIntoKeyring(kr, docInput, opts) {
     const o = opts || {};
     const doc = typeof docInput === "string" ? JSON.parse(docInput) : docInput;
     if (doc && (doc.format === KEYRING_FORMAT || Array.isArray(doc.keys))) {
-      // Importing a whole keyring merges key by key, atomically: any conflict
-      // rejects the entire import and leaves the current keyring untouched.
       const incoming = parseKeyringOrLegacy(doc).keyring;
       let current = cloneKeyring(kr);
       let last = null;
@@ -1185,13 +1346,16 @@
     }
     const base = cloneKeyring(kr);
     const entry = normalizeKeyEntry(doc, {
-      nickname: o.nickname,
+      nickname: o.nickname || suggestNextNickname(base),
       fallbackKeyId: o.fallbackKeyId,
       index: base.keys.length,
     });
     const existing = findKey(base, entry.key_id);
     if (existing) {
       if (existing.public_key_b64 === entry.public_key_b64) {
+        // Preserve any existing metadata; fill from incoming only if missing on existing
+        if (!existing.created_at && entry.created_at) existing.created_at = entry.created_at;
+        if (!existing.last_exported_at && entry.last_exported_at) existing.last_exported_at = entry.last_exported_at;
         base.active_key_id = existing.key_id;
         return { keyring: base, entry: existing, action: "switched" };
       }
@@ -1213,7 +1377,7 @@
     return { keyring: next, entry: target };
   }
 
-  // Legacy single-key document for one key (compatible with old-version import).
+  // Legacy single-key document for one key (strictly 4 fields, compatible with old-version import).
   function exportKeyDoc(krOrEntry, keyId) {
     const entry = keyId !== undefined ? findKey(krOrEntry, keyId) : krOrEntry;
     if (!entry || !entry.private_seed_b64) throw new Error("没有可导出的钥匙。");
@@ -1270,7 +1434,6 @@
     }));
   }
 
-
   root.MuseLatchOfflineApprover = {
     generateKeypair,
     publicKeyFromPrivate,
@@ -1282,6 +1445,8 @@
     signChallenge,
     KEYRING_FORMAT,
     defaultNickname,
+    suggestNextNickname,
+    suggestNextKeyId,
     emptyKeyring,
     cloneKeyring,
     normalizeKeyEntry,
@@ -1291,6 +1456,8 @@
     findKey,
     addKeyToKeyring,
     generateKeyInKeyring,
+    renameKeyInKeyring,
+    markKeyExported,
     importKeyIntoKeyring,
     switchActiveKey,
     exportKeyDoc,
@@ -1303,23 +1470,34 @@
   if (typeof root.document !== "undefined" && root.MUSELATCH_OFFLINE_APPROVER_NO_DOM !== true) {
     const el = (id) => root.document.getElementById(id);
     const bridge = () => (root.AndroidApproverBridge && typeof root.AndroidApproverBridge === "object" ? root.AndroidApproverBridge : null);
+
     const showMsg = (txt, kind) => {
       const box = el("msg-box");
       if (!box) return;
       box.textContent = txt;
       box.className = "banner " + (kind === "err" ? "err" : "ok");
     };
+
+    // 0.4.7: In-drawer feedback so actions inside #key-drawer are always visible right there
+    const showDrawerMsg = (txt, kind) => {
+      showMsg(txt, kind);
+      const dbox = el("drawer-msg");
+      if (!dbox) return;
+      dbox.textContent = txt;
+      dbox.className = "banner " + (kind === "err" ? "err" : "ok");
+    };
+
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
     let currentParsed = null;
     let checkedSet = new Set();
-    // Multi-key state. Without the Android bridge (plain web page) the keyring
-    // lives in memory only; export/import files are the persistence there.
     let keyring = emptyKeyring();
-    let keyringLoadFailed = false; // stored data unreadable: never overwrite it silently
+    let keyringLoadFailed = false;
     let challengeKeyBlocked = false;
     let challengeMatchingKeyId = "";
-    let rerenderChallenge = null; // set in bind() once renderSummary exists
+    let rerenderChallenge = null;
+    let pendingExportKeyId = null; // tracks which key is being exported when native SAF picker returns
+    const expandedKeyIds = new Set();
 
     const activeKey = () => getActiveKey(keyring);
 
@@ -1341,43 +1519,84 @@
       }
     };
 
+    const formatCreatedText = (k) => (k && k.created_at ? formatDisplayIso(k.created_at) : "未知/未记录");
+    const formatBackupText = (k) => {
+      if (k && k.last_exported_at) return "已导出备份（" + formatDisplayIso(k.last_exported_at) + "）";
+      return "未知/未记录";
+    };
+
     const renderKeyringList = () => {
       const box = el("keyring-list");
       if (!box) return;
       if (!keyring.keys.length) {
-        box.innerHTML = '<div class="small">钥匙环为空：填好昵称与 Key ID 后点「生成新钥匙」，或导入已有私钥备份。</div>';
+        box.innerHTML = '<div class="small">钥匙环为空：点击「生成新钥匙」创建第一把钥匙，或导入已有私钥备份。</div>';
         return;
       }
       const cur = activeKey();
       box.innerHTML = keyring.keys.map((k) => {
         const isCur = Boolean(cur && k.key_id === cur.key_id);
+        const isOpen = expandedKeyIds.has(k.key_id);
+        const ekid = esc(k.key_id);
         return (
-          '<div class="keyring-item' + (isCur ? " active" : "") + '">' +
-            '<div class="keyring-main">' +
-              '<div class="keyring-nick">' + esc(k.nickname) +
-                (isCur ? ' <span class="pill">当前钥匙</span>' : "") + '</div>' +
-              '<div class="keyring-kid">' + esc(k.key_id) + '</div>' +
+          '<div class="keyring-item' + (isCur ? " active" : "") + '" data-key-id="' + ekid + '">' +
+            '<div class="keyring-row">' +
+              '<div class="keyring-main">' +
+                '<div class="keyring-nick">' + esc(k.nickname) +
+                  (isCur ? ' <span class="pill">当前钥匙</span>' : "") + '</div>' +
+                '<div class="keyring-kid">' + ekid + '</div>' +
+              '</div>' +
+              '<div class="keyring-actions">' +
+                '<button type="button" class="ghost-btn" data-toggle-detail="' + ekid + '">' + (isOpen ? "收起详情" : "详情") + '</button>' +
+                (isCur ? "" : '<button type="button" data-switch-key="' + ekid + '">切换</button>') +
+                '<button type="button" data-export-key="' + ekid + '">导出备份</button>' +
+              '</div>' +
             '</div>' +
-            '<div class="keyring-actions">' +
-              (isCur ? "" : '<button type="button" data-switch-key="' + esc(k.key_id) + '">切换</button>') +
-              '<button type="button" data-export-key="' + esc(k.key_id) + '">导出备份</button>' +
-            '</div>' +
+            (isOpen
+              ? '<div class="keyring-detail" data-detail-for="' + ekid + '">' +
+                  '<div class="detail-block">' +
+                    '<div class="detail-label">昵称（可修改）</div>' +
+                    '<div class="nick-edit-row">' +
+                      '<input type="text" data-edit-nick-input="' + ekid + '" value="' + esc(k.nickname) + '" placeholder="输入新昵称">' +
+                      '<button type="button" class="primary" data-save-nick="' + ekid + '">保存昵称</button>' +
+                    '</div>' +
+                    '<div class="inline-err hidden" data-nick-error="' + ekid + '"></div>' +
+                  '</div>' +
+                  '<div class="detail-block">' +
+                    '<div class="detail-label">Key ID（生成后不可修改）</div>' +
+                    '<div class="detail-val-row">' +
+                      '<div class="detail-mono" data-field="key-id">' + ekid + '</div>' +
+                      '<button type="button" class="ghost-btn" data-copy-kid="' + ekid + '">复制 Key ID</button>' +
+                    '</div>' +
+                    '<div class="detail-note">说明：key_id 与指令库绑定，改了会对不上、签批会被拦截，因此生成后不可修改。</div>' +
+                  '</div>' +
+                  '<div class="detail-block">' +
+                    '<div class="detail-label">Ed25519 公钥（完整显示，可复制到指令库绑定）</div>' +
+                    '<div class="detail-val-row">' +
+                      '<div class="detail-mono" data-field="public-key">' + esc(k.public_key_b64) + '</div>' +
+                      '<button type="button" class="ghost-btn" data-copy-pub="' + ekid + '">复制公钥</button>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div class="detail-meta-grid">' +
+                    '<div class="detail-meta-box">' +
+                      '<div class="detail-label">创建时间</div>' +
+                      '<div class="kv-v" data-field="created-at">' + esc(formatCreatedText(k)) + '</div>' +
+                    '</div>' +
+                    '<div class="detail-meta-box">' +
+                      '<div class="detail-label">备份状态</div>' +
+                      '<div class="kv-v" data-field="backup-status">' + esc(formatBackupText(k)) + '</div>' +
+                    '</div>' +
+                  '</div>' +
+                '</div>'
+              : "") +
           '</div>'
         );
       }).join("");
     };
 
-    // Reflect the active key into the display fields. The nickname / key-id
-    // inputs are a draft for the NEXT key to generate, so they are only synced
-    // on load / switch / generate / import, never while typing.
-    const syncKeyUi = (syncDraft) => {
+    const syncKeyUi = () => {
       const cur = activeKey();
       if (el("priv-seed")) el("priv-seed").value = cur ? cur.private_seed_b64 : "";
       if (el("pub-key")) el("pub-key").value = cur ? cur.public_key_b64 : "";
-      if (syncDraft) {
-        if (el("key-nickname")) el("key-nickname").value = cur ? cur.nickname : "";
-        if (el("key-id")) el("key-id").value = cur ? cur.key_id : "";
-      }
       renderKeyringList();
       updateKeyStatusBadge();
     };
@@ -1434,46 +1653,63 @@
 
     const persistKeyring = () => {
       const b = bridge();
-      if (!b || typeof b.saveKeyToPrivate !== "function") return false; // web: memory only
-      if (keyringLoadFailed) return false; // keep unreadable stored data untouched
+      if (!b || typeof b.saveKeyToPrivate !== "function") return false;
+      if (keyringLoadFailed) return false;
       try {
         const res = JSON.parse(b.saveKeyToPrivate(serializeKeyring(keyring)));
         refreshAppStorageBar();
         return Boolean(res && res.ok);
       } catch (_) { return false; }
     };
-    const persistKeyIfAndroid = persistKeyring;
+
+    const recordExportedKey = (keyId) => {
+      if (!keyId || !findKey(keyring, keyId)) return;
+      try {
+        const out = markKeyExported(keyring, keyId);
+        keyring = out.keyring;
+        persistKeyring();
+        renderKeyringList();
+      } catch (_) {}
+    };
 
     const exportKeyById = (keyId) => {
       const entry = keyId ? findKey(keyring, keyId) : activeKey();
-      if (!entry) return showMsg("尚未生成或导入钥匙，没有可导出的备份。", "err");
+      if (!entry) return showDrawerMsg("尚未生成或导入钥匙，没有可导出的备份。", "err");
       const doc = buildKeyDoc(entry);
       const fname = exportKeyFilename(entry);
       const b = bridge();
       if (b && typeof b.exportKeyToBackupFolder === "function") {
         try {
+          pendingExportKeyId = entry.key_id;
           const res = JSON.parse(b.exportKeyToBackupFolder(fname, doc));
           if (res && res.picking_folder) {
-            showMsg("请选择要存放备份的文件夹。", "ok");
+            showDrawerMsg("请选择要存放备份的文件夹。", "ok");
           } else if (res && res.ok) {
+            pendingExportKeyId = null;
+            recordExportedKey(entry.key_id);
             refreshAppStorageBar();
-            showMsg("已导出钥匙「" + entry.nickname + "」（" + entry.key_id + "）备份至：" +
+            showDrawerMsg("已导出钥匙「" + entry.nickname + "」（" + entry.key_id + "）备份至：" +
               (res.folder_path || ((res.folder_name || "MuseLatchKeys") + "/")) + (res.filename || fname), "ok");
           } else {
-            showMsg("导出失败：" + ((res && res.message) || "请重试"), "err");
+            pendingExportKeyId = null;
+            showDrawerMsg("导出失败：" + ((res && res.message) || "请重试"), "err");
           }
-        } catch (e) { showMsg("导出失败：" + e.message, "err"); }
+        } catch (e) {
+          pendingExportKeyId = null;
+          showDrawerMsg("导出失败：" + e.message, "err");
+        }
         return;
       }
       if (typeof Blob === "undefined" || typeof URL === "undefined" || !URL.createObjectURL) {
-        return showMsg("当前环境不支持文件下载导出，请换浏览器打开本页再导出。", "err");
+        return showDrawerMsg("当前环境不支持文件下载导出，请换浏览器打开本页再导出。", "err");
       }
       const blob = new Blob([doc], { type: "application/json" });
       const a = root.document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = fname;
       a.click();
-      showMsg("已导出钥匙「" + entry.nickname + "」（" + entry.key_id + "）备份文件 " + fname + "，请妥善保存。", "ok");
+      recordExportedKey(entry.key_id);
+      showDrawerMsg("已导出钥匙「" + entry.nickname + "」（" + entry.key_id + "）备份文件 " + fname + "，请妥善保存。", "ok");
     };
 
     const doSwitchKey = (keyId) => {
@@ -1481,54 +1717,87 @@
         const out = switchActiveKey(keyring, keyId);
         keyring = out.keyring;
         const saved = persistKeyring();
-        syncKeyUi(true);
-        showMsg("已切换到钥匙「" + out.entry.nickname + "」（" + out.entry.key_id + "）" +
+        syncKeyUi();
+        showDrawerMsg("已切换到钥匙「" + out.entry.nickname + "」（" + out.entry.key_id + "）" +
           (saved ? "，并保存到 App 私有目录。" : "。"), "ok");
         if (rerenderChallenge) rerenderChallenge();
-      } catch (e) { showMsg("切换钥匙失败：" + e.message, "err"); }
+      } catch (e) { showDrawerMsg("切换钥匙失败：" + e.message, "err"); }
     };
 
     const applyImportedKeyText = (rawText) => {
       try {
         const j = JSON.parse(String(rawText));
-        // A nickname typed in the draft field (different from the current key)
-        // names the imported key; otherwise it is auto-named 一号/二号/…
-        const draftNick = el("key-nickname") ? el("key-nickname").value.trim() : "";
-        const cur = activeKey();
-        const nickname = draftNick && (!cur || draftNick !== cur.nickname) ? draftNick : undefined;
-        const out = importKeyIntoKeyring(keyring, j, { nickname });
+        const out = importKeyIntoKeyring(keyring, j, {});
         keyring = out.keyring;
         const savedNative = persistKeyring();
-        syncKeyUi(true);
+        syncKeyUi();
         const where = savedNative ? "并保存到 App 私有目录" : "（网页模式仅存内存，请导出备份）";
         if (out.action === "switched") {
-          showMsg("这把钥匙已在钥匙环中，已切换到「" + out.entry.nickname + "」（" + out.entry.key_id + "）" + where + "。", "ok");
+          showDrawerMsg("这把钥匙已在钥匙环中，已切换到「" + out.entry.nickname + "」（" + out.entry.key_id + "）" + where + "。", "ok");
         } else if (out.action === "merged") {
-          showMsg("已合并导入钥匙环（共 " + keyring.keys.length + " 把），当前「" +
+          showDrawerMsg("已合并导入钥匙环（共 " + keyring.keys.length + " 把），当前「" +
             out.entry.nickname + "」（" + out.entry.key_id + "）" + where + "。", "ok");
         } else {
-          showMsg("已导入并加入钥匙环：「" + out.entry.nickname + "」（" + out.entry.key_id +
+          showDrawerMsg("已导入并加入钥匙环：「" + out.entry.nickname + "」（" + out.entry.key_id +
             "），共 " + keyring.keys.length + " 把" + where + "。", "ok");
         }
         if (rerenderChallenge) rerenderChallenge();
-      } catch (e) { showMsg("导入私钥失败：" + e.message, "err"); }
+      } catch (e) { showDrawerMsg("导入私钥失败：" + e.message, "err"); }
     };
 
-    const copyTextUnified = async (label, text, okMsg, fallbackEl) => {
+    const copyTextUnified = async (label, text, okMsg, fallbackEl, inDrawer) => {
+      const notify = inDrawer ? showDrawerMsg : showMsg;
       const b = bridge();
       if (b && typeof b.copyToClipboard === "function") {
         try {
           const res = JSON.parse(b.copyToClipboard(label, text));
-          if (res && res.ok) return showMsg(okMsg, "ok");
-        } catch (_) {}
+          if (res && res.ok) return notify(okMsg, "ok");
+          return notify("复制失败：" + ((res && res.message) || "系统剪贴板不可用"), "err");
+        } catch (e) {
+          return notify("复制失败：" + e.message, "err");
+        }
       }
-      try {
-        await root.navigator.clipboard.writeText(text);
-        showMsg(okMsg, "ok");
-      } catch (_) {
-        if (fallbackEl && typeof fallbackEl.select === "function") fallbackEl.select();
-        showMsg("请按 Ctrl+C / 长按复制选中的文本。", "ok");
+      if (root.navigator && root.navigator.clipboard && typeof root.navigator.clipboard.writeText === "function") {
+        try {
+          await root.navigator.clipboard.writeText(text);
+          return notify(okMsg, "ok");
+        } catch (e) {
+          if (fallbackEl && typeof fallbackEl.select === "function") fallbackEl.select();
+          return notify("自动复制失败（" + (e && e.message ? e.message : "权限受限") + "），请长按或 Ctrl+C 手动复制。", "err");
+        }
       }
+      if (fallbackEl && typeof fallbackEl.select === "function") fallbackEl.select();
+      return notify("当前浏览器不支持一键复制，请长按或 Ctrl+C 手动复制。", "err");
+    };
+
+    // --- 0.4.7 Keygen Modal Helpers ---
+    const openKeygenModal = () => {
+      const modal = el("keygen-modal");
+      const nickIn = el("keygen-nick-in");
+      const kidIn = el("keygen-kid-in");
+      const errBox = el("keygen-error");
+      if (!modal) return;
+      if (nickIn) nickIn.value = suggestNextNickname(keyring);
+      if (kidIn) kidIn.value = suggestNextKeyId(keyring);
+      if (errBox) { errBox.textContent = ""; errBox.classList.add("hidden"); }
+      modal.classList.remove("hidden");
+      if (nickIn && typeof nickIn.focus === "function") nickIn.focus();
+    };
+
+    const closeKeygenModal = () => {
+      const modal = el("keygen-modal");
+      const errBox = el("keygen-error");
+      if (errBox) { errBox.textContent = ""; errBox.classList.add("hidden"); }
+      if (modal) modal.classList.add("hidden");
+    };
+
+    const showKeygenModalError = (msg) => {
+      const errBox = el("keygen-error");
+      if (errBox) {
+        errBox.textContent = msg;
+        errBox.classList.remove("hidden");
+      }
+      showDrawerMsg(msg, "err");
     };
 
     const bind = () => {
@@ -1537,21 +1806,28 @@
       // Native Android callbacks
       root.onNativeFolderPicked = (res) => {
         refreshAppStorageBar();
-        if (res && res.ok) showMsg("已选定并创建备份文件夹：" + (res.folder_path || res.folder_name || "MuseLatchKeys") + "。", "ok");
-        else showMsg((res && res.message) || "未选择文件夹", "err");
+        if (res && res.ok) showDrawerMsg("已选定并创建备份文件夹：" + (res.folder_path || res.folder_name || "MuseLatchKeys") + "。", "ok");
+        else showDrawerMsg((res && res.message) || "未选择文件夹", "err");
       };
       root.onNativeExportDone = (res) => {
-        refreshAppStorageBar();
-        if (res && res.ok) showMsg("已导出私钥备份至：" + (res.folder_path || ((res.folder_name || "MuseLatchKeys") + "/")) + (res.filename || ""), "ok");
-        else showMsg("导出备份失败：" + ((res && res.message) || "未知错误"), "err");
+        if (res && res.ok) {
+          const targetId = pendingExportKeyId || (activeKey() && activeKey().key_id);
+          pendingExportKeyId = null;
+          if (targetId) recordExportedKey(targetId);
+          refreshAppStorageBar();
+          showDrawerMsg("已导出私钥备份至：" + (res.folder_path || ((res.folder_name || "MuseLatchKeys") + "/")) + (res.filename || ""), "ok");
+        } else {
+          pendingExportKeyId = null;
+          refreshAppStorageBar();
+          showDrawerMsg("导出备份失败：" + ((res && res.message) || "未知错误"), "err");
+        }
       };
       root.onNativeKeyImported = (res) => {
         if (res && res.ok) applyImportedKeyText(res.content);
-        else showMsg("导入失败：" + ((res && res.message) || "未知错误"), "err");
+        else showDrawerMsg("导入失败：" + ((res && res.message) || "未知错误"), "err");
       };
 
-      // Auto-load saved keyring on Android startup; a legacy single-key file
-      // is migrated to the first keyring entry and written back as a keyring.
+      // Auto-load saved keyring on Android startup; legacy single-key auto-migrated
       const b0 = bridge();
       if (b0) {
         refreshAppStorageBar();
@@ -1573,49 +1849,145 @@
           }
         } catch (e) {
           keyringLoadFailed = true;
-          showMsg("读取本机已保存的钥匙失败：" + e.message +
+          showDrawerMsg("读取本机已保存的钥匙失败：" + e.message +
             "。为避免覆盖原数据，本次不会写回私有目录；请先导出/备份原文件再处理。", "err");
         }
       } else {
         showMsg("网页模式：钥匙环仅保存在内存，刷新页面会消失；请用导出/导入备份文件保管钥匙。", "ok");
       }
-      syncKeyUi(true);
+      syncKeyUi();
 
+      // 0.4.7: Clicking "生成新钥匙" opens rename/confirm modal instead of generating immediately
       el("btn-keygen").addEventListener("click", () => {
-        try {
-          const out = generateKeyInKeyring(keyring, {
-            nickname: el("key-nickname") ? el("key-nickname").value.trim() : "",
-            key_id: el("key-id").value.trim(),
-          });
-          keyring = out.keyring;
-          const savedNative = persistKeyring();
-          syncKeyUi(true);
-          showMsg(
-            "已生成新钥匙「" + out.entry.nickname + "」（" + out.entry.key_id + "）并设为当前钥匙" +
-            (savedNative
-              ? "，钥匙环已保存到 App 私有目录。建议导出这把钥匙的备份，并将公钥复制到 MuseLatch 绑定。"
-              : "。网页模式仅存内存，请立即导出备份，并将公钥复制到 MuseLatch 绑定。"),
-            "ok"
-          );
-          if (rerenderChallenge) rerenderChallenge();
-        } catch (e) { showMsg("生成新钥匙失败：" + e.message, "err"); }
+        openKeygenModal();
       });
 
+      if (el("btn-keygen-cancel")) {
+        el("btn-keygen-cancel").addEventListener("click", () => {
+          closeKeygenModal();
+        });
+      }
+
+      if (el("keygen-modal")) {
+        el("keygen-modal").addEventListener("click", (ev) => {
+          if (ev && ev.target === el("keygen-modal")) closeKeygenModal();
+        });
+      }
+
+      if (el("btn-keygen-confirm")) {
+        el("btn-keygen-confirm").addEventListener("click", () => {
+          const nick = el("keygen-nick-in") ? el("keygen-nick-in").value.trim() : "";
+          const kid = el("keygen-kid-in") ? el("keygen-kid-in").value.trim() : "";
+          if (!nick) {
+            return showKeygenModalError("请填写钥匙昵称，不能为空。");
+          }
+          if (!kid) {
+            return showKeygenModalError("请填写 Key ID，不能为空。");
+          }
+          const dup = findKey(keyring, kid);
+          if (dup) {
+            return showKeygenModalError(
+              "key_id「" + kid + "」已被钥匙「" + dup.nickname + "」占用，请换一个不重复的 key_id。"
+            );
+          }
+          try {
+            const out = generateKeyInKeyring(keyring, { nickname: nick, key_id: kid });
+            keyring = out.keyring;
+            const savedNative = persistKeyring();
+            expandedKeyIds.add(out.entry.key_id);
+            closeKeygenModal();
+            syncKeyUi();
+            showDrawerMsg(
+              "已生成新钥匙「" + out.entry.nickname + "」（" + out.entry.key_id + "）并设为当前钥匙" +
+              (savedNative
+                ? "，钥匙环已保存到 App 私有目录。建议导出这把钥匙的备份，并将公钥复制到 MuseLatch 绑定。"
+                : "。网页模式仅存内存，请立即导出备份，并将公钥复制到 MuseLatch 绑定。"),
+              "ok"
+            );
+            if (rerenderChallenge) rerenderChallenge();
+          } catch (e) {
+            showKeygenModalError("生成新钥匙失败：" + e.message);
+          }
+        });
+      }
+
+      // Keyring list delegated actions: expand detail, switch, export, save nickname, copy key_id, copy pubkey
       if (el("keyring-list")) {
-        el("keyring-list").addEventListener("click", (ev) => {
+        el("keyring-list").addEventListener("click", async (ev) => {
           const t = ev && ev.target;
           if (!t || !t.getAttribute) return;
+
+          const toggleId = t.getAttribute("data-toggle-detail");
+          if (toggleId) {
+            if (expandedKeyIds.has(toggleId)) expandedKeyIds.delete(toggleId);
+            else expandedKeyIds.add(toggleId);
+            renderKeyringList();
+            return;
+          }
+
           const switchId = t.getAttribute("data-switch-key");
+          if (switchId) return doSwitchKey(switchId);
+
           const exportId = t.getAttribute("data-export-key");
-          if (switchId) doSwitchKey(switchId);
-          else if (exportId) exportKeyById(exportId);
+          if (exportId) return exportKeyById(exportId);
+
+          const copyKid = t.getAttribute("data-copy-kid");
+          if (copyKid) {
+            const entry = findKey(keyring, copyKid);
+            if (!entry) return showDrawerMsg("未找到该钥匙，无法复制 Key ID。", "err");
+            await copyTextUnified("MuseLatch Key ID", entry.key_id, "已复制 Key ID：" + entry.key_id, null, true);
+            return;
+          }
+
+          const copyPubId = t.getAttribute("data-copy-pub");
+          if (copyPubId) {
+            const entry = findKey(keyring, copyPubId);
+            if (!entry) return showDrawerMsg("未找到该钥匙，无法复制公钥。", "err");
+            await copyTextUnified("MuseLatch Public Key", entry.public_key_b64, "已复制钥匙「" + entry.nickname + "」的 Ed25519 公钥。", null, true);
+            return;
+          }
+
+          const saveNickId = t.getAttribute("data-save-nick");
+          if (saveNickId) {
+            const listEl = el("keyring-list");
+            const inputEl = listEl && listEl.querySelector
+              ? listEl.querySelector('[data-edit-nick-input="' + saveNickId.replace(/"/g, '\\"') + '"]')
+              : null;
+            const errEl = listEl && listEl.querySelector
+              ? listEl.querySelector('[data-nick-error="' + saveNickId.replace(/"/g, '\\"') + '"]')
+              : null;
+            const newNick = inputEl ? String(inputEl.value || "").trim() : "";
+            if (!newNick) {
+              if (errEl) {
+                errEl.textContent = "昵称不能为空，请输入有效昵称。";
+                errEl.classList.remove("hidden");
+              }
+              showDrawerMsg("保存昵称失败：昵称不能为空。", "err");
+              return;
+            }
+            try {
+              const out = renameKeyInKeyring(keyring, saveNickId, newNick);
+              keyring = out.keyring;
+              const saved = persistKeyring();
+              syncKeyUi();
+              showDrawerMsg("已将钥匙（" + out.entry.key_id + "）的昵称修改为「" + out.entry.nickname + "」" +
+                (saved ? "，并已保存。" : "。"), "ok");
+              if (rerenderChallenge) rerenderChallenge();
+            } catch (e) {
+              if (errEl) {
+                errEl.textContent = e.message;
+                errEl.classList.remove("hidden");
+              }
+              showDrawerMsg("保存昵称失败：" + e.message, "err");
+            }
+          }
         });
       }
 
       el("btn-copy-pub").addEventListener("click", async () => {
         const pub = el("pub-key").value.trim();
-        if (!pub) return showMsg("请先生成或导入密钥对。", "err");
-        await copyTextUnified("MuseLatch Public Key", pub, "已复制 Ed25519 公钥。", el("pub-key"));
+        if (!pub) return showDrawerMsg("请先生成或导入密钥对。", "err");
+        await copyTextUnified("MuseLatch Public Key", pub, "已复制当前钥匙 Ed25519 公钥。", el("pub-key"), true);
       });
 
       if (el("btn-ensure-default-folder")) {
@@ -1626,13 +1998,13 @@
             const res = JSON.parse(b.ensureDefaultBackupFolder());
             refreshAppStorageBar();
             if (res && res.picking_folder) {
-              showMsg("请在系统窗口中选择目录，App 将自动创建 MuseLatchKeys 备份文件夹。", "ok");
+              showDrawerMsg("请在系统窗口中选择目录，App 将自动创建 MuseLatchKeys 备份文件夹。", "ok");
             } else if (res && res.ok) {
-              showMsg("默认备份文件夹已就绪：" + (res.folder_path || "内部存储/Documents/MuseLatchKeys/"), "ok");
+              showDrawerMsg("默认备份文件夹已就绪：" + (res.folder_path || "内部存储/Documents/MuseLatchKeys/"), "ok");
             } else {
-              showMsg((res && res.message) || "创建默认备份文件夹失败", "err");
+              showDrawerMsg((res && res.message) || "创建默认备份文件夹失败", "err");
             }
-          } catch (e) { showMsg("创建备份文件夹失败：" + e.message, "err"); }
+          } catch (e) { showDrawerMsg("创建备份文件夹失败：" + e.message, "err"); }
         });
       }
 
@@ -1644,19 +2016,19 @@
             const res = JSON.parse(b.openBackupFolder());
             refreshAppStorageBar();
             if (res && res.ok) {
-              showMsg("已打开备份文件夹：" + (res.folder_path || lastBackupFolderPath), "ok");
+              showDrawerMsg("已打开备份文件夹：" + (res.folder_path || lastBackupFolderPath), "ok");
             } else {
-              showMsg((res && res.message) || ("请在手机文件管理器查看：" + (lastBackupFolderPath || "内部存储/Documents/MuseLatchKeys/")), "err");
+              showDrawerMsg((res && res.message) || ("请在手机文件管理器查看：" + (lastBackupFolderPath || "内部存储/Documents/MuseLatchKeys/")), "err");
             }
-          } catch (e) { showMsg("打开文件夹失败：" + e.message, "err"); }
+          } catch (e) { showDrawerMsg("打开文件夹失败：" + e.message, "err"); }
         });
       }
 
       if (el("btn-copy-folder-path")) {
         el("btn-copy-folder-path").addEventListener("click", async () => {
           const p = lastBackupFolderPath || (el("backup-folder-path") ? el("backup-folder-path").textContent.trim() : "");
-          if (!p) return showMsg("尚未获取备份文件夹地址。", "err");
-          await copyTextUnified("MuseLatch Backup Folder", p, "已复制备份文件夹地址：" + p);
+          if (!p) return showDrawerMsg("尚未获取备份文件夹地址。", "err");
+          await copyTextUnified("MuseLatch Backup Folder", p, "已复制备份文件夹地址：" + p, null, true);
         });
       }
 
@@ -1677,8 +2049,8 @@
           try {
             const res = JSON.parse(b.importBackupByUri(uri));
             if (res && res.ok) applyImportedKeyText(res.content);
-            else showMsg("导入失败：" + ((res && res.message) || "无法读取备份文件"), "err");
-          } catch (e) { showMsg("导入失败：" + e.message, "err"); }
+            else showDrawerMsg("导入失败：" + ((res && res.message) || "无法读取备份文件"), "err");
+          } catch (e) { showDrawerMsg("导入失败：" + e.message, "err"); }
         });
       }
 
@@ -1692,7 +2064,7 @@
 
       el("priv-seed").addEventListener("input", () => {
         const priv = el("priv-seed").value.trim();
-        if (!priv) { el("pub-key").value = ""; return; } // clearing the box never deletes a keyring key
+        if (!priv) { el("pub-key").value = ""; return; } // clearing seed box never deletes a keyring key
         try {
           const pub = publicKeyFromPrivate(priv);
           el("pub-key").value = pub;
@@ -1706,8 +2078,8 @@
             keyring = next;
           } else {
             const out = addKeyToKeyring(keyring, {
-              nickname: el("key-nickname") ? el("key-nickname").value.trim() : "",
-              key_id: el("key-id").value.trim(),
+              nickname: suggestNextNickname(keyring),
+              key_id: suggestNextKeyId(keyring),
               algorithm: "Ed25519",
               private_seed_b64: priv,
               public_key_b64: pub,
@@ -1992,7 +2364,7 @@
         if (!cur) {
           const drawer = el("key-drawer");
           if (drawer) drawer.open = true;
-          return showMsg("请先在下方展开「密钥管理与备份」生成或导入一把钥匙。", "err");
+          return showDrawerMsg("请先在下方展开「密钥管理与备份」生成或导入一把钥匙。", "err");
         }
         const info = renderSummary(true);
         if (!info) return;
@@ -2017,7 +2389,7 @@
       el("btn-copy-rcpt").addEventListener("click", async () => {
         const v = el("receipt-out").value.trim();
         if (!v) return showMsg("请先生成批准码。", "err");
-        await copyTextUnified("MuseLatch Approval Receipt", v, "已复制批准码 JSON，请贴回 MuseLatch 执行。", el("receipt-out"));
+        await copyTextUnified("MuseLatch Approval Receipt", v, "已复制批准码 JSON，请贴回 MuseLatch 执行。", el("receipt-out"), false);
       });
 
       el("btn-download-rcpt").addEventListener("click", () => {
