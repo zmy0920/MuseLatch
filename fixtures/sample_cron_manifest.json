@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "generated_at": "2026-12-20T18:00:00+08:00",
+  "note": "由 Muse 提供的脱敏定时任务清单样本（虚构数据，不含真实任务或凭据）",
+  "tasks": [
+    {
+      "task_id": "cron_demo_book_digest",
+      "title": "每周虚构书单摘要",
+      "schedule": "0 9 * * 1",
+      "scope_hint": "p:books",
+      "rule_refs": ["书单格式", "安全边界"],
+      "prompt_excerpt": "按旧版书单格式只输出书名和页数，每周一汇总一次。"
+    },
+    {
+      "task_id": "cron_demo_expired_check",
+      "title": "过时活动提醒",
+      "schedule": "0 20 * * *",
+      "scope_hint": "global",
+      "rule_refs": ["已归档旧键"],
+      "prompt_excerpt": "按已归档旧键执行检查。"
+    }
+  ]
+}

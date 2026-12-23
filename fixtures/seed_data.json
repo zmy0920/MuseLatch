@@ -1,0 +1,94 @@
+{
+  "description": "MuseLatch 0.2 虚构演示与测试初始化数据（严禁包含真实用户数据）",
+  "projects": [
+    {
+      "id": "books",
+      "name": "书单整理",
+      "description": "用于演示项目级规则与对话归属的虚构书单整理项目"
+    },
+    {
+      "id": "trip",
+      "name": "周末出行",
+      "description": "用于演示跨项目切换隔离的虚构出行计划项目"
+    }
+  ],
+  "chats": [
+    {
+      "id": "a",
+      "name": "书单主对话",
+      "project_id": "books"
+    },
+    {
+      "id": "b",
+      "name": "出行讨论",
+      "project_id": "trip"
+    },
+    {
+      "id": "c",
+      "name": "杂项草稿",
+      "project_id": null
+    }
+  ],
+  "rules": [
+    {
+      "scope": "global",
+      "rule_key": "安全边界",
+      "name": "禁止越权外部发送",
+      "raw_text": "任何演示流程都不得调用真实发帖、评论、账号操作或其他生产动作，只允许返回结构化草稿。",
+      "params": {
+        "allow_production_actions": false,
+        "mode": "draft_only"
+      },
+      "is_temp": false,
+      "locked": true
+    },
+    {
+      "scope": "global",
+      "rule_key": "回复语气",
+      "name": "全局默认语气",
+      "raw_text": "回复保持简明直接，先给结论再列要点，不堆砌客套话。",
+      "params": {
+        "tone": "concise",
+        "lead_with_conclusion": true
+      },
+      "is_temp": false,
+      "locked": false
+    },
+    {
+      "scope": "p:books",
+      "rule_key": "书单格式",
+      "name": "书单条目模板",
+      "raw_text": "每本书输出书名、作者、一句话推荐语和适合阅读的场景，不超过 80 字。",
+      "params": {
+        "fields": ["title", "author", "blurb", "scene"],
+        "max_chars": 80
+      },
+      "is_temp": false,
+      "locked": false
+    },
+    {
+      "scope": "p:trip",
+      "rule_key": "行程预算",
+      "name": "出行预算上限",
+      "raw_text": "周末出行方案默认按人均 500 元以内规划，优先公共交通。",
+      "params": {
+        "budget_cny_per_person": 500,
+        "prefer_public_transit": true
+      },
+      "is_temp": false,
+      "locked": false
+    },
+    {
+      "scope": "c:a:1",
+      "rule_key": "书单分组",
+      "name": "当前对话分组方式",
+      "raw_text": "本次对话按「虚构类 / 非虚构类」两组整理，每组最多 3 本。",
+      "params": {
+        "groups": ["fiction", "non_fiction"],
+        "max_per_group": 3
+      },
+      "is_temp": false,
+      "locked": false
+    }
+  ]
+}

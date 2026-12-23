@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=MuseLatch 规则库管理
+Comment=零依赖本机唯一规则库（双击启动并自动打开浏览器，免命令行）
+Exec=bash -c 'cd "$(dirname "%k")" && python3 -B start_gui.py'
+Terminal=true
+Categories=Utility;

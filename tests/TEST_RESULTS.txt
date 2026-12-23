@@ -1,0 +1,42 @@
+MuseLatch 0.4.5 — 自动化测试运行结果（严格分项口径）
+============================================================
+运行时间: 2026-12-23
+环境: Python 3 + SQLite3（零第三方依赖）+ Node.js
+
+1. Python 后端与巡查全量单元测试 (`python3 -m unittest discover -s tests -v`)
+   - 结果: 74 / 74 全部通过 (OK)
+   - 包含:
+     * test_muselatch.py (18 项)
+     * test_recheck_021.py (6 项)
+     * test_recheck_022.py (12 项)
+     * test_release_030.py (11 项，含跨语言 JS->Python 签批)
+     * test_release_031.py (2 项)
+     * test_release_040.py (3 项)
+     * test_release_041.py (3 项)
+     * test_release_042.py (3 项)
+     * test_release_043.py (4 项，批量审批原子应用与 4 类整批拒写)
+     * test_release_044.py (6 项，审批放行/互动边界/文本风格/全局规则/对话 19m-20m-恢复清零)
+     * test_release_045.py (6 项，P0 未知回执未覆盖告警/27条评论10违规12合规解析/心跳与业务分离+有执行无事件/连续两轮采集失败/示例帖子分钟级待核实/P1口径与CLI-HTTP)
+
+2. JS 适配层单测 (`node tests/test_nero_adapter.js`)
+   - 结果: 5 / 5 全部通过
+
+3. JS 离线签批器单测 (`test_offline_approver.js` + `test_offline_approver_043.js`)
+   - 结果: 8 / 8 全部通过 (4 + 4)
+
+4. Node DOM / 前端页面静态与交互断言 (8 个测试文件)
+   - 结果: 47 / 47 全部通过
+     * test_approver_android_031.js (6/6，工作区同级目录)
+     * test_nero_ui_030.js (9/9)
+     * test_nero_ui_031.js (4/4)
+     * test_nero_ui_040.js (6/6)
+     * test_nero_ui_041.js (6/6)
+     * test_nero_ui_042.js (4/4)
+     * test_nero_ui_043_fixes.js (3/3)
+     * test_nero_ui_readonly.js (9/9)
+
+5. 明确标注未测项（本环境未运行）:
+   - 真实浏览器（Chromium 桌面 1440 / 手机 390）与真机 Android APK WebView 渲染复测
+   - 真实线上空间（Muse 共享空间）与正式指令库联调
+   - 真实线上外评/主帖实时采集流与连续多小时墙钟试运行
+   - 对外文本风格与全局规则在真实线上仅作人工抽查口径，不宣称全覆盖

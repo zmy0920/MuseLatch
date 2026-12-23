@@ -1,0 +1,1570 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>MuseLatch 0.4.5 — 离线签批器（支持批量 · 纯离线）</title>
+<style>
+  :root {
+    --bg-a: #eef3ff;
+    --bg-b: #f4edff;
+    --bg-c: #e8f8f5;
+    --glass: rgba(255, 255, 255, 0.62);
+    --glass-strong: rgba(255, 255, 255, 0.78);
+    --glass-subtle: rgba(255, 255, 255, 0.45);
+    --line: rgba(120, 140, 195, 0.24);
+    --line-strong: rgba(100, 122, 190, 0.36);
+    --ink: #1e2942;
+    --ink-2: #4a597a;
+    --ink-3: #6e7d9f;
+    --accent: #5b7cfa;
+    --accent-2: #8a63f6;
+    --ok: #0ea57c;
+    --ok-soft: rgba(14, 165, 124, 0.12);
+    --warn: #d98218;
+    --warn-soft: rgba(217, 130, 24, 0.12);
+    --danger: #d64564;
+    --danger-soft: rgba(214, 69, 100, 0.11);
+    --radius: 20px;
+    --shadow: 0 14px 36px rgba(72, 92, 152, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+    color: var(--ink);
+    background: linear-gradient(135deg, var(--bg-a) 0%, var(--bg-b) 50%, var(--bg-c) 100%);
+    background-attachment: fixed;
+    min-height: 100vh;
+    padding: 18px 14px 48px;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* Floating Ambient Bubbles */
+  .ambient-bubbles {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .ambient-bubbles span {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(2px);
+    opacity: 0.65;
+    will-change: transform, opacity;
+    animation: bubbleFloat 16s ease-in-out infinite;
+  }
+  .ambient-bubbles .b1 {
+    width: 260px; height: 260px; top: -60px; left: -60px;
+    background: radial-gradient(circle at 30% 30%, rgba(132, 169, 255, 0.55), rgba(132, 169, 255, 0.08));
+    animation-duration: 19s;
+  }
+  .ambient-bubbles .b2 {
+    width: 210px; height: 210px; top: 18%; right: -50px;
+    background: radial-gradient(circle at 35% 35%, rgba(182, 148, 255, 0.52), rgba(182, 148, 255, 0.08));
+    animation-duration: 22s; animation-delay: -5s;
+  }
+  .ambient-bubbles .b3 {
+    width: 170px; height: 170px; bottom: 14%; left: 6%;
+    background: radial-gradient(circle at 40% 35%, rgba(92, 224, 196, 0.48), rgba(92, 224, 196, 0.06));
+    animation-duration: 17s; animation-delay: -9s;
+  }
+  .ambient-bubbles .b4 {
+    width: 120px; height: 120px; top: 52%; left: 42%;
+    background: radial-gradient(circle at 35% 30%, rgba(255, 192, 224, 0.44), rgba(255, 192, 224, 0.05));
+    animation-duration: 21s; animation-delay: -12s;
+  }
+  .ambient-bubbles .b5 {
+    width: 230px; height: 230px; bottom: -70px; right: 8%;
+    background: radial-gradient(circle at 30% 30%, rgba(138, 180, 255, 0.48), rgba(138, 180, 255, 0.06));
+    animation-duration: 24s; animation-delay: -3s;
+  }
+
+  @keyframes bubbleFloat {
+    0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.6; }
+    35% { transform: translate3d(18px, -26px, 0) scale(1.06); opacity: 0.82; }
+    70% { transform: translate3d(-14px, 18px, 0) scale(0.95); opacity: 0.55; }
+  }
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translate3d(0, 12px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  @keyframes fadeInSoft {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes fadeOutSoft {
+    from { opacity: 1; transform: translate3d(0, 0, 0); }
+    to { opacity: 0; transform: translate3d(0, -6px, 0); }
+  }
+  .fade-out {
+    animation: fadeOutSoft 0.22s ease forwards !important;
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .card {
+    background: var(--glass);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    backdrop-filter: blur(22px) saturate(165%);
+    -webkit-backdrop-filter: blur(22px) saturate(165%);
+    padding: 18px;
+    box-shadow: var(--shadow);
+    animation: fadeInUp 0.42s ease both;
+  }
+  .card:nth-of-type(2) { animation-delay: 0.06s; }
+  .card:nth-of-type(3) { animation-delay: 0.12s; }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .subtitle { font-size: 12px; color: var(--ink-3); }
+  .pills { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .pill {
+    font-size: 11.5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-weight: 600;
+    background: var(--ok-soft);
+    color: var(--ok);
+    border: 1px solid rgba(14, 165, 124, 0.25);
+  }
+  .pill-accent {
+    background: rgba(91, 124, 250, 0.12);
+    color: var(--accent);
+    border-color: rgba(91, 124, 250, 0.26);
+  }
+  .pill-warn {
+    background: var(--warn-soft);
+    color: var(--warn);
+    border-color: rgba(217, 130, 24, 0.26);
+  }
+
+  .banner {
+    margin-top: 10px;
+    padding: 10px 13px;
+    border-radius: 13px;
+    font-size: 12.8px;
+    line-height: 1.5;
+    background: rgba(91, 124, 250, 0.09);
+    border: 1px solid rgba(91, 124, 250, 0.22);
+    color: #2f437e;
+    animation: fadeInSoft 0.26s ease both;
+  }
+  .banner.ok {
+    background: var(--ok-soft);
+    border-color: rgba(14, 165, 124, 0.28);
+    color: #0b6e52;
+  }
+  .banner.err {
+    background: var(--danger-soft);
+    border-color: rgba(214, 69, 100, 0.28);
+    color: #9e2742;
+  }
+  .hidden { display: none !important; }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  h2 { margin: 0; font-size: 15px; font-weight: 700; color: var(--ink); }
+  .small { font-size: 12px; color: var(--ink-3); line-height: 1.5; }
+
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .field { flex: 1 1 200px; display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
+  label { font-size: 12px; color: var(--ink-2); font-weight: 500; }
+
+  input, textarea, select {
+    width: 100%;
+    border-radius: 12px;
+    border: 1px solid var(--line-strong);
+    background: var(--glass-strong);
+    color: var(--ink);
+    padding: 10px 12px;
+    font-size: 13px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  }
+  input:focus, textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 0 0 3px rgba(91, 124, 250, 0.16);
+  }
+  textarea { min-height: 98px; resize: vertical; line-height: 1.48; }
+  textarea#receipt-out { min-height: 108px; }
+
+  button {
+    cursor: pointer;
+    border-radius: 12px;
+    border: 1px solid var(--line-strong);
+    background: var(--glass-strong);
+    color: var(--ink);
+    padding: 9px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    transition: transform 0.14s ease, box-shadow 0.18s ease, background 0.18s ease, opacity 0.18s ease;
+  }
+  button:hover {
+    background: rgba(255, 255, 255, 0.94);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(72, 92, 152, 0.12);
+  }
+  button:active { transform: translateY(0); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+  button.primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #fff;
+    border-color: transparent;
+    box-shadow: 0 8px 20px rgba(91, 124, 250, 0.28);
+  }
+  button.primary:hover {
+    background: linear-gradient(135deg, #4c6ef5, #7b52f2);
+    box-shadow: 0 10px 24px rgba(91, 124, 250, 0.34);
+  }
+  button.ok-btn {
+    background: linear-gradient(135deg, #10b981, #0d9488);
+    color: #fff;
+    border-color: transparent;
+    box-shadow: 0 8px 20px rgba(16, 185, 129, 0.26);
+  }
+  button.ok-btn:hover {
+    background: linear-gradient(135deg, #0ea57c, #0f766e);
+  }
+  button.ghost-btn {
+    padding: 5px 10px;
+    font-size: 12px;
+    border-radius: 999px;
+    background: var(--glass-subtle);
+  }
+
+  /* Visual summary & Batch checklist */
+  .summary-box {
+    margin-top: 12px;
+    padding: 13px;
+    border-radius: 15px;
+    background: rgba(255, 255, 255, 0.56);
+    border: 1px solid var(--line);
+    animation: fadeInUp 0.28s ease both;
+  }
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px 12px;
+  }
+  .kv-k { font-size: 11px; color: var(--ink-3); font-weight: 500; }
+  .kv-v { font-size: 13px; color: var(--ink); word-break: break-all; margin-top: 2px; }
+
+  .batch-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 12px 0 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .batch-list { display: flex; flex-direction: column; gap: 8px; }
+  .batch-item {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 11px 12px;
+    border-radius: 14px;
+    background: var(--glass-strong);
+    border: 1px solid var(--line);
+    transition: border-color 0.18s ease, opacity 0.2s ease, background 0.18s ease;
+    animation: fadeInSoft 0.25s ease both;
+  }
+  .batch-item.unchecked {
+    opacity: 0.58;
+    background: rgba(240, 243, 250, 0.55);
+    border-style: dashed;
+  }
+  .batch-item input[type="checkbox"] {
+    width: 19px;
+    height: 19px;
+    margin: 2px 0 0;
+    accent-color: var(--accent);
+    flex: 0 0 auto;
+    cursor: pointer;
+  }
+  .batch-body { flex: 1 1 auto; min-width: 0; }
+  .batch-meta {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 5px;
+    font-size: 11.5px;
+    color: var(--ink-2);
+  }
+  .batch-text {
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--ink);
+    white-space: pre-wrap;
+    word-break: break-word;
+    background: rgba(238, 243, 255, 0.6);
+    border: 1px solid rgba(120, 140, 195, 0.16);
+    border-radius: 10px;
+    padding: 8px 10px;
+  }
+
+  /* Receipt output divider inside single-page card */
+  .step-divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--line-strong), transparent);
+    margin: 16px 0 14px;
+  }
+
+  /* Collapsible Key Management */
+  details.key-drawer {
+    padding: 0;
+    overflow: hidden;
+  }
+  details.key-drawer > summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 15px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--ink);
+    user-select: none;
+    transition: background 0.18s ease;
+  }
+  details.key-drawer > summary::-webkit-details-marker { display: none; }
+  details.key-drawer > summary:hover { background: rgba(255, 255, 255, 0.35); }
+  .drawer-chevron {
+    display: inline-block;
+    transition: transform 0.22s ease;
+    color: var(--ink-3);
+    font-size: 12px;
+  }
+  details.key-drawer[open] .drawer-chevron { transform: rotate(180deg); }
+  .drawer-body {
+    padding: 0 18px 18px;
+    border-top: 1px solid var(--line);
+    padding-top: 14px;
+    animation: fadeInSoft 0.26s ease both;
+  }
+
+  .backup-panel {
+    margin-bottom: 12px;
+    padding: 12px 13px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.56);
+    border: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .path-box {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    color: #0b6e52;
+    background: var(--ok-soft);
+    border: 1px solid rgba(14, 165, 124, 0.24);
+    border-radius: 10px;
+    padding: 8px 10px;
+    word-break: break-all;
+  }
+  .backup-list { display: flex; flex-direction: column; gap: 6px; }
+  .backup-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--glass-strong);
+    border: 1px solid var(--line);
+    font-size: 12.5px;
+  }
+  .backup-meta { color: var(--ink-3); font-size: 11.5px; margin-top: 2px; }
+
+  @media (max-width: 640px) {
+    body { padding: 12px 10px 36px; }
+    .card { padding: 15px; border-radius: 18px; }
+    h1 { font-size: 17px; }
+    .cta-full { flex: 1 1 100%; width: 100%; }
+    button { padding: 10px 13px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ambient-bubbles span, .card, .banner, .summary-box, .batch-item, .drawer-body {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="ambient-bubbles" aria-hidden="true">
+  <span class="b1"></span>
+  <span class="b2"></span>
+  <span class="b3"></span>
+  <span class="b4"></span>
+  <span class="b5"></span>
+</div>
+
+<div class="wrap">
+  <!-- Header Card -->
+  <section class="card">
+    <div class="topbar">
+      <div class="brand">
+        <h1>MuseLatch 离线签批器</h1>
+        <div class="subtitle">0.4.5 · 单页直出批准码 · 支持多提议批量勾选</div>
+      </div>
+      <div class="pills">
+        <span class="pill">纯离线 · 零联网</span>
+        <span class="pill pill-warn" id="key-status-pill">未加载密钥</span>
+      </div>
+    </div>
+    <div id="msg-box" class="banner hidden"></div>
+  </section>
+
+  <!-- Main Single-Page Sign Workflow: Paste Challenge -> Review/Check -> Generate Receipt -->
+  <section class="card">
+    <div class="section-head">
+      <h2>签批工作台（粘挑战码 → 核对勾选 → 出批准码）</h2>
+      <div class="row">
+        <button type="button" class="ghost-btn" id="btn-paste-ch">粘贴</button>
+        <button type="button" class="ghost-btn" id="btn-clear-ch">清空</button>
+      </div>
+    </div>
+
+    <div class="field" style="margin-bottom:10px">
+      <label for="challenge-in">待签核挑战码（支持单条与批量 Challenge JSON）</label>
+      <textarea id="challenge-in" placeholder='粘贴挑战码 JSON，自动解析单条或批量提议原文…'></textarea>
+    </div>
+
+    <div class="row">
+      <button type="button" id="btn-parse-ch">解析核对</button>
+      <button type="button" class="ok-btn cta-full" id="btn-sign-ch" style="flex:1 1 200px">生成批准码</button>
+    </div>
+
+    <!-- Parsed Summary + Batch Checkable List -->
+    <div id="visual-summary" class="summary-box hidden"></div>
+
+    <div class="step-divider"></div>
+
+    <div class="section-head" style="margin-bottom:6px">
+      <h2>一次性批准码（Receipt）</h2>
+      <div class="row">
+        <button type="button" class="primary" id="btn-copy-rcpt">复制批准码</button>
+        <button type="button" class="ghost-btn" id="btn-download-rcpt">下载 JSON</button>
+      </div>
+    </div>
+    <div class="field" style="margin-bottom:4px">
+      <textarea id="receipt-out" readonly placeholder="点击「生成批准码」后自动出现在这里…"></textarea>
+    </div>
+    <div class="small">
+      仅对当前 <code>base_rev</code> 与已勾选条目的 <code>target_hash</code> 有效一次；取消某一条不会影响其余已勾选提议。
+    </div>
+  </section>
+
+  <!-- Collapsible Key Management Drawer -->
+  <details class="card key-drawer" id="key-drawer">
+    <summary>
+      <span>密钥管理与备份（首次生成一次，日常可收起）</span>
+      <span class="pills">
+        <span class="pill pill-accent" id="drawer-key-label">展开设置</span>
+        <span class="drawer-chevron">▼</span>
+      </span>
+    </summary>
+    <div class="drawer-body">
+      <div class="row">
+        <div class="field">
+          <label for="key-id">密钥标识（Key ID）</label>
+          <input type="text" id="key-id" value="example-device-ed25519-01">
+        </div>
+        <div class="field">
+          <label for="ttl-sec">有效期（秒，默认 300）</label>
+          <input type="number" id="ttl-sec" value="300" min="30" max="3600">
+        </div>
+      </div>
+      <div id="app-storage-bar" class="banner ok hidden" style="margin-top:0;margin-bottom:10px"></div>
+      <div id="app-backup-panel" class="backup-panel hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <strong style="font-size:12.5px;color:var(--ink)">私钥备份文件夹</strong>
+          <span id="backup-mode-badge" class="pill">默认自动目录</span>
+        </div>
+        <div id="backup-folder-path" class="path-box">内部存储/Documents/MuseLatchKeys/</div>
+        <div class="row">
+          <button type="button" id="btn-ensure-default-folder">创建默认备份目录</button>
+          <button type="button" class="primary" id="btn-open-folder">打开文件夹</button>
+          <button type="button" id="btn-copy-folder-path">复制路径</button>
+          <button type="button" id="btn-pick-folder">改选目录</button>
+        </div>
+        <div id="backup-files-list" class="backup-list"></div>
+      </div>
+      <div class="row" style="margin-bottom:10px">
+        <button type="button" class="primary" id="btn-keygen">生成新密钥对</button>
+        <button type="button" id="btn-export-key">导出私钥备份</button>
+        <button type="button" id="btn-import-trigger">导入已有私钥</button>
+        <input type="file" id="import-key-file" accept=".json" class="hidden">
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="pub-key">公钥（复制到 MuseLatch 绑定）</label>
+          <input type="text" id="pub-key" readonly placeholder="生成或导入后显示">
+        </div>
+        <div class="field" style="flex:0 0 auto;justify-content:flex-end">
+          <button type="button" id="btn-copy-pub">复制公钥</button>
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:0">
+        <label for="priv-seed">机密私钥种子（仅留本机，切勿外传）</label>
+        <input type="password" id="priv-seed" placeholder="生成或导入私钥后自动填充">
+      </div>
+    </div>
+  </details>
+</div>
+
+<script id="offline-approver-script">
+(function (root) {
+  "use strict";
+
+  // --- Pure-JS SHA-512 (zero external dependencies, works on file:// offline) ---
+  const K512 = [
+    0x428a2f98d728ae22n,0x7137449123ef65cdn,0xb5c0fbcfec4d3b2fn,0xe9b5dba58189dbbcn,
+    0x3956c25bf348b538n,0x59f111f1b605d019n,0x923f82a4af194f9bn,0xab1c5ed5da6d8118n,
+    0xd807aa98a3030242n,0x12835b0145706fben,0x243185be4ee4b28cn,0x550c7dc3d5ffb4e2n,
+    0x72be5d74f27b896fn,0x80deb1fe3b1696b1n,0x9bdc06a725c71235n,0xc19bf174cf692694n,
+    0xe49b69c19ef14ad2n,0xefbe4786384f25e3n,0x0fc19dc68b8cd5b5n,0x240ca1cc77ac9c65n,
+    0x2de92c6f592b0275n,0x4a7484aa6ea6e483n,0x5cb0a9dcbd41fbd4n,0x76f988da831153b5n,
+    0x983e5152ee66dfabn,0xa831c66d2db43210n,0xb00327c898fb213fn,0xbf597fc7beef0ee4n,
+    0xc6e00bf33da88fc2n,0xd5a79147930aa725n,0x06ca6351e003826fn,0x142929670a0e6e70n,
+    0x27b70a8546d22ffcn,0x2e1b21385c26c926n,0x4d2c6dfc5ac42aedn,0x53380d139d95b3dfn,
+    0x650a73548baf63den,0x766a0abb3c77b2a8n,0x81c2c92e47edaee6n,0x92722c851482353bn,
+    0xa2bfe8a14cf10364n,0xa81a664bbc423001n,0xc24b8b70d0f89791n,0xc76c51a30654be30n,
+    0xd192e819d6ef5218n,0xd69906245565a910n,0xf40e35855771202an,0x106aa07032bbd1b8n,
+    0x19a4c116b8d2d0c8n,0x1e376c085141ab53n,0x2748774cdf8eeb99n,0x34b0bcb5e19b48a8n,
+    0x391c0cb3c5c95a63n,0x4ed8aa4ae3418acbn,0x5b9cca4f7763e373n,0x682e6ff3d6b2b8a3n,
+    0x748f82ee5defb2fcn,0x78a5636f43172f60n,0x84c87814a1f0ab72n,0x8cc702081a6439ecn,
+    0x90befffa23631e28n,0xa4506cebde82bde9n,0xbef9a3f7b2c67915n,0xc67178f2e372532bn,
+    0xca273eceea26619cn,0xd186b8c721c0c207n,0xeada7dd6cde0eb1en,0xf57d4f7fee6ed178n,
+    0x06f067aa72176fban,0x0a637dc5a2c898a6n,0x113f9804bef90daen,0x1b710b35131c471bn,
+    0x28db77f523047d84n,0x32caab7b40c72493n,0x3c9ebe0a15c9bebcn,0x431d67c49c100d4cn,
+    0x4cc5d4becb3e42b6n,0x597f299cfc657e2an,0x5fcb6fab3ad6faecn,0x6c44198c4a475817n,
+  ];
+  const M64 = (1n << 64n) - 1n;
+  function rotr64(x, n) { return ((x >> n) | ((x << (64n - n)) & M64)) & M64; }
+
+  function sha512(msgBytes) {
+    const len = msgBytes.length;
+    const bitLen = BigInt(len) * 8n;
+    const padLen = ((112 - ((len + 1) % 128)) + 128) % 128;
+    const total = len + 1 + padLen + 16;
+    const buf = new Uint8Array(total);
+    buf.set(msgBytes, 0);
+    buf[len] = 0x80;
+    let bl = bitLen;
+    for (let i = total - 1; i >= total - 16; i--) {
+      buf[i] = Number(bl & 0xffn);
+      bl >>= 8n;
+    }
+    let H = [
+      0x6a09e667f3bcc908n, 0xbb67ae8584caa73bn, 0x3c6ef372fe94f82bn, 0xa54ff53a5f1d36f1n,
+      0x510e527fade682d1n, 0x9b05688c2b3e6c1fn, 0x1f83d9abfb41bd6bn, 0x5be0cd19137e2179n,
+    ];
+    const W = new Array(80);
+    for (let off = 0; off < total; off += 128) {
+      for (let i = 0; i < 16; i++) {
+        let v = 0n;
+        for (let b = 0; b < 8; b++) v = (v << 8n) | BigInt(buf[off + i * 8 + b]);
+        W[i] = v;
+      }
+      for (let i = 16; i < 80; i++) {
+        const s0 = rotr64(W[i - 15], 1n) ^ rotr64(W[i - 15], 8n) ^ (W[i - 15] >> 7n);
+        const s1 = rotr64(W[i - 2], 19n) ^ rotr64(W[i - 2], 61n) ^ (W[i - 2] >> 6n);
+        W[i] = (W[i - 16] + s0 + W[i - 7] + s1) & M64;
+      }
+      let [a, b, c, d, e, f, g, h] = H;
+      for (let i = 0; i < 80; i++) {
+        const S1 = rotr64(e, 14n) ^ rotr64(e, 18n) ^ rotr64(e, 41n);
+        const ch = (e & f) ^ ((~e & M64) & g);
+        const t1 = (h + S1 + ch + K512[i] + W[i]) & M64;
+        const S0 = rotr64(a, 28n) ^ rotr64(a, 34n) ^ rotr64(a, 39n);
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const t2 = (S0 + maj) & M64;
+        h = g; g = f; f = e; e = (d + t1) & M64;
+        d = c; c = b; b = a; a = (t1 + t2) & M64;
+      }
+      H = [
+        (H[0] + a) & M64, (H[1] + b) & M64, (H[2] + c) & M64, (H[3] + d) & M64,
+        (H[4] + e) & M64, (H[5] + f) & M64, (H[6] + g) & M64, (H[7] + h) & M64,
+      ];
+    }
+    const out = new Uint8Array(64);
+    for (let i = 0; i < 8; i++) {
+      let v = H[i];
+      for (let b = 7; b >= 0; b--) { out[i * 8 + b] = Number(v & 0xffn); v >>= 8n; }
+    }
+    return out;
+  }
+
+  // --- Pure-JS SHA-256 (for computing target_hash independently on offline device) ---
+  const K256 = [
+    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2,
+  ];
+  function sha256Hex(msgBytes) {
+    const len = msgBytes.length;
+    const bitLen = len * 8;
+    const padLen = ((56 - ((len + 1) % 64)) + 64) % 64;
+    const total = len + 1 + padLen + 8;
+    const buf = new Uint8Array(total);
+    buf.set(msgBytes, 0);
+    buf[len] = 0x80;
+    const hi = Math.floor(bitLen / 0x100000000);
+    const lo = bitLen >>> 0;
+    buf[total - 8] = (hi >>> 24) & 0xff; buf[total - 7] = (hi >>> 16) & 0xff;
+    buf[total - 6] = (hi >>> 8) & 0xff;  buf[total - 5] = hi & 0xff;
+    buf[total - 4] = (lo >>> 24) & 0xff; buf[total - 3] = (lo >>> 16) & 0xff;
+    buf[total - 2] = (lo >>> 8) & 0xff;  buf[total - 1] = lo & 0xff;
+    let H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    const W = new Int32Array(64);
+    const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+    for (let off = 0; off < total; off += 64) {
+      for (let i = 0; i < 16; i++) {
+        W[i] = (buf[off+i*4]<<24)|(buf[off+i*4+1]<<16)|(buf[off+i*4+2]<<8)|buf[off+i*4+3];
+      }
+      for (let i = 16; i < 64; i++) {
+        const s0 = rotr(W[i-15], 7) ^ rotr(W[i-15], 18) ^ (W[i-15] >>> 3);
+        const s1 = rotr(W[i-2], 17) ^ rotr(W[i-2], 19) ^ (W[i-2] >>> 10);
+        W[i] = (W[i-16] + s0 + W[i-7] + s1) | 0;
+      }
+      let [a,b,c,d,e,f,g,h] = H;
+      for (let i = 0; i < 64; i++) {
+        const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+        const ch = (e & f) ^ (~e & g);
+        const t1 = (h + S1 + ch + K256[i] + W[i]) | 0;
+        const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const t2 = (S0 + maj) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0;
+        d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      H = [(H[0]+a)|0,(H[1]+b)|0,(H[2]+c)|0,(H[3]+d)|0,(H[4]+e)|0,(H[5]+f)|0,(H[6]+g)|0,(H[7]+h)|0];
+    }
+    return H.map((x) => (x >>> 0).toString(16).padStart(8, "0")).join("");
+  }
+
+  // --- Pure-JS RFC 8032 Ed25519 (BigInt, byte-for-byte compatible with Python muselatch/auth.py) ---
+  const Q = (1n << 255n) - 19n;
+  const L = (1n << 252n) + 27742317777372353535851937790883648493n;
+  function mod(a, m) { const r = a % m; return r >= 0n ? r : r + m; }
+  function modPow(base, exp, m) {
+    let res = 1n, b = mod(base, m), e = exp;
+    while (e > 0n) { if (e & 1n) res = (res * b) % m; b = (b * b) % m; e >>= 1n; }
+    return res;
+  }
+  const D = mod(-121665n * modPow(121666n, Q - 2n, Q), Q);
+  const I_CONST = modPow(2n, (Q - 1n) / 4n, Q);
+
+  function xrecover(y) {
+    const xx = mod((y * y - 1n) * modPow(D * y * y + 1n, Q - 2n, Q), Q);
+    let x = modPow(xx, (Q + 3n) / 8n, Q);
+    if (mod(x * x - xx, Q) !== 0n) x = mod(x * I_CONST, Q);
+    if ((x & 1n) !== 0n) x = Q - x;
+    return x;
+  }
+  const BY = mod(4n * modPow(5n, Q - 2n, Q), Q);
+  const BX = xrecover(BY);
+  const BASE = [BX, BY, 1n, mod(BX * BY, Q)];
+  const IDENT = [0n, 1n, 1n, 0n];
+
+  function edAdd(p, q) {
+    const [x1, y1, z1, t1] = p, [x2, y2, z2, t2] = q;
+    const a = mod((y1 - x1) * (y2 - x2), Q);
+    const b = mod((y1 + x1) * (y2 + x2), Q);
+    const c = mod(2n * D * t1 * t2, Q);
+    const d = mod(2n * z1 * z2, Q);
+    const e = mod(b - a, Q), f = mod(d - c, Q), g = mod(d + c, Q), h = mod(b + a, Q);
+    return [mod(e * f, Q), mod(g * h, Q), mod(f * g, Q), mod(e * h, Q)];
+  }
+  function scalarMult(p, e) {
+    let res = IDENT, addend = p, k = e;
+    while (k > 0n) { if (k & 1n) res = edAdd(res, addend); addend = edAdd(addend, addend); k >>= 1n; }
+    return res;
+  }
+  function bytesToBigIntLE(bytes) {
+    let n = 0n;
+    for (let i = bytes.length - 1; i >= 0; i--) n = (n << 8n) | BigInt(bytes[i]);
+    return n;
+  }
+  function bigIntToBytesLE(n, len) {
+    const out = new Uint8Array(len);
+    let v = n;
+    for (let i = 0; i < len; i++) { out[i] = Number(v & 0xffn); v >>= 8n; }
+    return out;
+  }
+  function encodePoint(p) {
+    const [x0, y0, z0] = p;
+    const zi = modPow(z0, Q - 2n, Q);
+    const x = mod(x0 * zi, Q), y = mod(y0 * zi, Q);
+    const out = bigIntToBytesLE(y, 32);
+    if ((x & 1n) === 1n) out[31] |= 0x80;
+    return out;
+  }
+  function decodePoint(bytes) {
+    if (bytes.length !== 32) throw new Error("Invalid point length");
+    const copy = new Uint8Array(bytes);
+    const sign = (copy[31] >> 7) & 1;
+    copy[31] &= 0x7f;
+    const y = bytesToBigIntLE(copy);
+    if (y >= Q) throw new Error("Invalid y");
+    let x = xrecover(y);
+    if (x === 0n && sign === 1) throw new Error("Invalid sign");
+    if (Number(x & 1n) !== sign) x = Q - x;
+    if (mod(-x * x + y * y - 1n - D * x * x * y * y, Q) !== 0n) throw new Error("Point not on curve");
+    return [x, y, 1n, mod(x * y, Q)];
+  }
+  function concatBytes(...arrs) {
+    const total = arrs.reduce((s, a) => s + a.length, 0);
+    const out = new Uint8Array(total);
+    let off = 0;
+    for (const a of arrs) { out.set(a, off); off += a.length; }
+    return out;
+  }
+  function b64uEncode(bytes) {
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    const b64 = typeof Buffer !== "undefined" ? Buffer.from(bytes).toString("base64") : btoa(bin);
+    return b64.replace(/\+/g, "-").replace(/\//g, "_");
+  }
+  function b64uDecode(str) {
+    const norm = str.replace(/-/g, "+").replace(/_/g, "/");
+    if (typeof Buffer !== "undefined") return new Uint8Array(Buffer.from(norm, "base64"));
+    const bin = atob(norm);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function utf8Bytes(str) {
+    if (typeof TextEncoder !== "undefined") return new TextEncoder().encode(str);
+    return new Uint8Array(Buffer.from(str, "utf8"));
+  }
+  function randomBytes(n) {
+    const out = new Uint8Array(n);
+    if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+      crypto.getRandomValues(out);
+    } else if (typeof require === "function") {
+      const nc = require("node:crypto");
+      out.set(nc.randomBytes(n));
+    } else {
+      for (let i = 0; i < n; i++) out[i] = Math.floor(Math.random() * 256);
+    }
+    return out;
+  }
+  function clampScalar(seed) {
+    const dig = sha512(seed);
+    const aBytes = dig.slice(0, 32);
+    aBytes[0] &= 248; aBytes[31] &= 127; aBytes[31] |= 64;
+    return [bytesToBigIntLE(aBytes), dig.slice(32)];
+  }
+  function generateKeypair() {
+    const seed = randomBytes(32);
+    const [a] = clampScalar(seed);
+    const pub = encodePoint(scalarMult(BASE, a));
+    return { private_seed_b64: b64uEncode(seed), public_key_b64: b64uEncode(pub) };
+  }
+  function publicKeyFromPrivate(privB64) {
+    const seed = b64uDecode(privB64);
+    if (seed.length !== 32) throw new Error("私钥种子长度必须为 32 字节");
+    const [a] = clampScalar(seed);
+    return b64uEncode(encodePoint(scalarMult(BASE, a)));
+  }
+  function ed25519Sign(privB64, msgBytes) {
+    const seed = b64uDecode(privB64);
+    if (seed.length !== 32) throw new Error("私钥种子长度必须为 32 字节");
+    const [a, prefix] = clampScalar(seed);
+    const pub = encodePoint(scalarMult(BASE, a));
+    const r = mod(bytesToBigIntLE(sha512(concatBytes(prefix, msgBytes))), L);
+    const rPoint = encodePoint(scalarMult(BASE, r));
+    const k = mod(bytesToBigIntLE(sha512(concatBytes(rPoint, pub, msgBytes))), L);
+    const s = mod(r + k * a, L);
+    return b64uEncode(concatBytes(rPoint, bigIntToBytesLE(s, 32)));
+  }
+  function ed25519Verify(pubB64, msgBytes, sigB64) {
+    try {
+      const pub = b64uDecode(pubB64);
+      const sig = b64uDecode(sigB64);
+      if (pub.length !== 32 || sig.length !== 64) return false;
+      const rBytes = sig.slice(0, 32);
+      const s = bytesToBigIntLE(sig.slice(32));
+      if (s >= L) return false;
+      const aPt = decodePoint(pub);
+      const rPt = decodePoint(rBytes);
+      const k = mod(bytesToBigIntLE(sha512(concatBytes(rBytes, pub, msgBytes))), L);
+      const lhs = encodePoint(scalarMult(BASE, s));
+      const rhs = encodePoint(edAdd(rPt, scalarMult(aPt, k)));
+      if (lhs.length !== rhs.length) return false;
+      for (let i = 0; i < lhs.length; i++) if (lhs[i] !== rhs[i]) return false;
+      return true;
+    } catch (_) { return false; }
+  }
+
+  // Canonical JSON matching Python json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+  function canonicalJson(obj) {
+    if (obj === null || typeof obj !== "object") return JSON.stringify(obj);
+    if (Array.isArray(obj)) return "[" + obj.map(canonicalJson).join(",") + "]";
+    const keys = Object.keys(obj).sort();
+    return "{" + keys.map((k) => JSON.stringify(k) + ":" + canonicalJson(obj[k])).join(",") + "}";
+  }
+
+  function computeOperationHash(operation, targetPayload) {
+    const body = { operation: String(operation), target: targetPayload };
+    return "sha256:" + sha256Hex(utf8Bytes(canonicalJson(body)));
+  }
+
+  function formatShanghaiIso(ms) {
+    const d = new Date(ms + 8 * 3600 * 1000);
+    const pad = (n) => String(n).padStart(2, "0");
+    return (
+      d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate()) + "T" +
+      pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()) + ":" + pad(d.getUTCSeconds()) + "+08:00"
+    );
+  }
+
+  function parseChallengeSummary(rawInput) {
+    let ch = typeof rawInput === "string" ? JSON.parse(rawInput) : rawInput;
+    if (ch && ch.approval_challenge && typeof ch.approval_challenge === "object") ch = ch.approval_challenge;
+    if (ch && ch.data && typeof ch.data === "object" && ch.data.operation) ch = ch.data;
+    if (!ch || !ch.operation || !ch.target_payload || ch.base_rev === undefined) {
+      throw new Error("无效的批准挑战 JSON：必须包含 operation、target_payload 与 base_rev。");
+    }
+    const opLabels = {
+      apply_proposal: "批准待决提议正式生效",
+      apply_proposals_batch: "批量批准多条提议一次生效",
+      create_project: "正式新建项目",
+      bind_chat: "正式登记/切换对话归属",
+      set_rule_status: "正式暂停或恢复规则",
+      rollback_rule: "正式回滚恢复旧版本",
+    };
+    const computedHash = computeOperationHash(ch.operation, ch.target_payload);
+    if (ch.target_hash && ch.target_hash !== computedHash) {
+      throw new Error("警告：Challenge 自带的 target_hash 与目标内容计算值不一致，疑似被篡改！");
+    }
+    const isBatch = ch.operation === "apply_proposals_batch";
+    let batchItems = [];
+    if (isBatch) {
+      const arr = ch.target_payload.items;
+      if (!Array.isArray(arr) || arr.length === 0) {
+        throw new Error("批量挑战码的 target_payload.items 必须为非空数组。");
+      }
+      batchItems = arr.map((it) => {
+        if (!it || !it.proposal_id || !it.preview_hash) {
+          throw new Error("批量挑战码存在缺少 proposal_id 或 preview_hash 的条目。");
+        }
+        return {
+          proposal_id: String(it.proposal_id),
+          preview_hash: String(it.preview_hash),
+          scope: String(it.scope || "global"),
+          rule_key: String(it.rule_key || ""),
+          raw_text: String(it.raw_text != null ? it.raw_text : ""),
+        };
+      });
+    }
+    return {
+      challenge: ch,
+      is_batch: isBatch,
+      batch_items: batchItems,
+      op_label: opLabels[ch.operation] || ch.operation,
+      target_hash: computedHash,
+      base_rev: Number(ch.base_rev),
+      target_summary: JSON.stringify(ch.target_payload, null, 2),
+    };
+  }
+
+  function signChallenge(opts) {
+    const parsed = parseChallengeSummary(opts.challenge);
+    const ch = parsed.challenge;
+    const nowMs = opts.nowMs !== undefined ? Number(opts.nowMs) : Date.now();
+    const ttlSec = Math.max(10, Number(opts.ttlSeconds || 300));
+    const expiresMs = nowMs + ttlSec * 1000;
+    const randHex = Array.from(randomBytes(8)).map((b) => b.toString(16).padStart(2, "0")).join("");
+
+    let effectivePayload = ch.target_payload;
+    let effectiveHash = parsed.target_hash;
+    let selectedIds = null;
+
+    if (parsed.is_batch) {
+      const rawSel = opts.selectedProposalIds;
+      let checkedItems = parsed.batch_items;
+      if (Array.isArray(rawSel)) {
+        const allow = new Set(rawSel.map((x) => String(x)));
+        checkedItems = parsed.batch_items.filter((it) => allow.has(it.proposal_id));
+      }
+      if (checkedItems.length === 0) {
+        throw new Error("至少需要勾选 1 条提议才能签发批量批准码。");
+      }
+      effectivePayload = { items: checkedItems };
+      effectiveHash = computeOperationHash("apply_proposals_batch", effectivePayload);
+      selectedIds = checkedItems.map((it) => it.proposal_id);
+    }
+
+    const payload = {
+      format: "muselatch-approval-receipt/v1",
+      receipt_id: opts.receiptId || ("rcpt_" + randHex),
+      key_id: String(opts.keyId || ch.key_id || "human-device-01"),
+      operation: String(ch.operation),
+      target_hash: effectiveHash,
+      base_rev: Number(ch.base_rev),
+      approver_channel: String(opts.channel || "independent_offline_visual_approver"),
+      issued_at: formatShanghaiIso(nowMs),
+      issued_at_ms: nowMs,
+      expires_at: formatShanghaiIso(expiresMs),
+      expires_at_ms: expiresMs,
+    };
+    if (selectedIds !== null) {
+      payload.selected_proposal_ids = selectedIds;
+    }
+    const sig = ed25519Sign(opts.privateSeedB64, utf8Bytes(canonicalJson(payload)));
+    return Object.assign({}, payload, { signature: sig });
+  }
+
+  root.MuseLatchOfflineApprover = {
+    generateKeypair,
+    publicKeyFromPrivate,
+    ed25519Sign,
+    ed25519Verify,
+    canonicalJson,
+    computeOperationHash,
+    parseChallengeSummary,
+    signChallenge,
+  };
+
+  // --- Browser & Android App Native Bridge DOM wiring ---
+  if (typeof root.document !== "undefined" && root.MUSELATCH_OFFLINE_APPROVER_NO_DOM !== true) {
+    const el = (id) => root.document.getElementById(id);
+    const bridge = () => (root.AndroidApproverBridge && typeof root.AndroidApproverBridge === "object" ? root.AndroidApproverBridge : null);
+    const showMsg = (txt, kind) => {
+      const box = el("msg-box");
+      if (!box) return;
+      box.textContent = txt;
+      box.className = "banner " + (kind === "err" ? "err" : "ok");
+    };
+    const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+    let currentParsed = null;
+    let checkedSet = new Set();
+
+    const updateKeyStatusBadge = () => {
+      const pill = el("key-status-pill");
+      const label = el("drawer-key-label");
+      const privEl = el("priv-seed");
+      const kidEl = el("key-id");
+      const hasKey = Boolean(privEl && privEl.value.trim());
+      if (pill) {
+        if (hasKey) {
+          pill.textContent = "密钥已就绪";
+          pill.className = "pill";
+        } else {
+          pill.textContent = "未加载密钥";
+          pill.className = "pill pill-warn";
+        }
+      }
+      if (label) {
+        label.textContent = hasKey ? ((kidEl && kidEl.value.trim()) || "已配置") : "展开设置";
+      }
+    };
+
+    const buildKeyDoc = () => {
+      const priv = el("priv-seed").value.trim();
+      const pub = el("pub-key").value.trim();
+      const kid = el("key-id").value.trim();
+      if (!priv || !pub) return null;
+      return JSON.stringify({ key_id: kid, algorithm: "Ed25519", private_seed_b64: priv, public_key_b64: pub }, null, 2);
+    };
+
+    let lastBackupFolderPath = "";
+    const refreshAppStorageBar = () => {
+      const b = bridge();
+      const bar = el("app-storage-bar");
+      const panel = el("app-backup-panel");
+      const pathBox = el("backup-folder-path");
+      const modeBadge = el("backup-mode-badge");
+      const listBox = el("backup-files-list");
+      if (!b || !bar) return;
+      try {
+        const info = JSON.parse(b.getStorageInfo());
+        const privTxt = info.has_private_key ? "私钥已保存在 App 私有目录（下次打开自动载入）" : "尚未生成私钥（生成后将自动保存到 App 私有目录）";
+        const folderPath = info.backup_folder_path || info.backup_folder_label || "";
+        lastBackupFolderPath = folderPath;
+        bar.textContent = "Android 离线安全模式（零联网权限）：" + privTxt;
+        bar.classList.remove("hidden");
+        if (panel) panel.classList.remove("hidden");
+        if (pathBox) pathBox.textContent = folderPath || "尚未创建备份文件夹（点击下方按钮一键创建）";
+        if (modeBadge) {
+          modeBadge.textContent = info.backup_mode === "saf_custom"
+            ? "自定义备份目录"
+            : (info.backup_mode === "media_store_default" ? "App 自动默认目录" : "待初始化目录");
+        }
+        if (listBox) {
+          const files = Array.isArray(info.backup_files) ? info.backup_files : [];
+          if (files.length === 0) {
+            listBox.innerHTML = '<div class="small">当前备份文件夹暂无私钥 JSON 备份；点击下方「导出私钥备份」即可保存。</div>';
+          } else {
+            listBox.innerHTML = files.map((f) => {
+              const dt = f.modified_ms ? formatShanghaiIso(Number(f.modified_ms)).replace("T", " ").slice(0, 19) : "";
+              const sz = f.size_bytes != null ? String(f.size_bytes) + " B" : "";
+              return (
+                '<div class="backup-item">' +
+                  '<div><div><strong>' + esc(f.name) + '</strong></div>' +
+                  '<div class="backup-meta">' + esc([dt, sz].filter(Boolean).join(" · ")) + '</div></div>' +
+                  '<button type="button" data-import-uri="' + esc(f.uri || "") + '">直接导入</button>' +
+                '</div>'
+              );
+            }).join("");
+          }
+        }
+      } catch (_) {}
+    };
+
+    const persistKeyIfAndroid = () => {
+      const b = bridge();
+      if (!b) return false;
+      const doc = buildKeyDoc();
+      if (!doc) return false;
+      try {
+        const res = JSON.parse(b.saveKeyToPrivate(doc));
+        refreshAppStorageBar();
+        return Boolean(res && res.ok);
+      } catch (_) { return false; }
+    };
+
+    const applyImportedKeyText = (rawText) => {
+      try {
+        const j = JSON.parse(String(rawText));
+        const pub = publicKeyFromPrivate(j.private_seed_b64);
+        if (j.public_key_b64 && j.public_key_b64 !== pub) {
+          throw new Error("文件中的公钥与私钥不配对，请检查是否混用了不同密钥文件。");
+        }
+        el("priv-seed").value = j.private_seed_b64;
+        el("pub-key").value = pub;
+        if (j.key_id) el("key-id").value = j.key_id;
+        updateKeyStatusBadge();
+        const savedNative = persistKeyIfAndroid();
+        showMsg(
+          savedNative
+            ? "已成功导入私钥并保存到 App 私有目录（Key ID: " + el("key-id").value + "）。"
+            : "已成功导入私钥并校验配对一致（Key ID: " + el("key-id").value + "）。",
+          "ok"
+        );
+      } catch (e) { showMsg("导入私钥失败：" + e.message, "err"); }
+    };
+
+    const copyTextUnified = async (label, text, okMsg, fallbackEl) => {
+      const b = bridge();
+      if (b && typeof b.copyToClipboard === "function") {
+        try {
+          const res = JSON.parse(b.copyToClipboard(label, text));
+          if (res && res.ok) return showMsg(okMsg, "ok");
+        } catch (_) {}
+      }
+      try {
+        await root.navigator.clipboard.writeText(text);
+        showMsg(okMsg, "ok");
+      } catch (_) {
+        if (fallbackEl && typeof fallbackEl.select === "function") fallbackEl.select();
+        showMsg("请按 Ctrl+C / 长按复制选中的文本。", "ok");
+      }
+    };
+
+    const bind = () => {
+      if (!el("btn-keygen")) return;
+
+      // Native Android callbacks
+      root.onNativeFolderPicked = (res) => {
+        refreshAppStorageBar();
+        if (res && res.ok) showMsg("已选定并创建备份文件夹：" + (res.folder_path || res.folder_name || "MuseLatchKeys") + "。", "ok");
+        else showMsg((res && res.message) || "未选择文件夹", "err");
+      };
+      root.onNativeExportDone = (res) => {
+        refreshAppStorageBar();
+        if (res && res.ok) showMsg("已导出私钥备份至：" + (res.folder_path || ((res.folder_name || "MuseLatchKeys") + "/")) + (res.filename || ""), "ok");
+        else showMsg("导出备份失败：" + ((res && res.message) || "未知错误"), "err");
+      };
+      root.onNativeKeyImported = (res) => {
+        if (res && res.ok) applyImportedKeyText(res.content);
+        else showMsg("导入失败：" + ((res && res.message) || "未知错误"), "err");
+      };
+
+      // Auto-load saved key on Android startup
+      const b0 = bridge();
+      if (b0) {
+        refreshAppStorageBar();
+        try {
+          const loaded = JSON.parse(b0.loadKeyFromPrivate());
+          if (loaded && loaded.ok && loaded.content) {
+            const j = JSON.parse(loaded.content);
+            const pub = publicKeyFromPrivate(j.private_seed_b64);
+            el("priv-seed").value = j.private_seed_b64;
+            el("pub-key").value = pub;
+            if (j.key_id) el("key-id").value = j.key_id;
+            showMsg("已自动载入本机密钥（Key ID: " + el("key-id").value + "），可直接粘贴挑战码签批。", "ok");
+          }
+        } catch (_) {}
+      }
+      updateKeyStatusBadge();
+
+      el("btn-keygen").addEventListener("click", () => {
+        const kp = generateKeypair();
+        el("priv-seed").value = kp.private_seed_b64;
+        el("pub-key").value = kp.public_key_b64;
+        updateKeyStatusBadge();
+        const savedNative = persistKeyIfAndroid();
+        showMsg(
+          savedNative
+            ? "已生成 Ed25519 密钥对并保存到 App 私有目录。建议导出私钥备份，并将「公钥」复制到 MuseLatch。"
+            : "已生成 Ed25519 密钥对。请导出私钥备份，仅将「公钥」复制到 MuseLatch。",
+          "ok"
+        );
+      });
+
+      el("key-id").addEventListener("change", () => {
+        updateKeyStatusBadge();
+        persistKeyIfAndroid();
+      });
+
+      el("btn-copy-pub").addEventListener("click", async () => {
+        const pub = el("pub-key").value.trim();
+        if (!pub) return showMsg("请先生成或导入密钥对。", "err");
+        await copyTextUnified("MuseLatch Public Key", pub, "已复制 Ed25519 公钥。", el("pub-key"));
+      });
+
+      if (el("btn-ensure-default-folder")) {
+        el("btn-ensure-default-folder").addEventListener("click", () => {
+          const b = bridge();
+          if (!b || typeof b.ensureDefaultBackupFolder !== "function") return;
+          try {
+            const res = JSON.parse(b.ensureDefaultBackupFolder());
+            refreshAppStorageBar();
+            if (res && res.picking_folder) {
+              showMsg("请在系统窗口中选择目录，App 将自动创建 MuseLatchKeys 备份文件夹。", "ok");
+            } else if (res && res.ok) {
+              showMsg("默认备份文件夹已就绪：" + (res.folder_path || "内部存储/Documents/MuseLatchKeys/"), "ok");
+            } else {
+              showMsg((res && res.message) || "创建默认备份文件夹失败", "err");
+            }
+          } catch (e) { showMsg("创建备份文件夹失败：" + e.message, "err"); }
+        });
+      }
+
+      if (el("btn-open-folder")) {
+        el("btn-open-folder").addEventListener("click", () => {
+          const b = bridge();
+          if (!b || typeof b.openBackupFolder !== "function") return;
+          try {
+            const res = JSON.parse(b.openBackupFolder());
+            refreshAppStorageBar();
+            if (res && res.ok) {
+              showMsg("已打开备份文件夹：" + (res.folder_path || lastBackupFolderPath), "ok");
+            } else {
+              showMsg((res && res.message) || ("请在手机文件管理器查看：" + (lastBackupFolderPath || "内部存储/Documents/MuseLatchKeys/")), "err");
+            }
+          } catch (e) { showMsg("打开文件夹失败：" + e.message, "err"); }
+        });
+      }
+
+      if (el("btn-copy-folder-path")) {
+        el("btn-copy-folder-path").addEventListener("click", async () => {
+          const p = lastBackupFolderPath || (el("backup-folder-path") ? el("backup-folder-path").textContent.trim() : "");
+          if (!p) return showMsg("尚未获取备份文件夹地址。", "err");
+          await copyTextUnified("MuseLatch Backup Folder", p, "已复制备份文件夹地址：" + p);
+        });
+      }
+
+      if (el("btn-pick-folder")) {
+        el("btn-pick-folder").addEventListener("click", () => {
+          const b = bridge();
+          if (b && typeof b.pickBackupFolder === "function") b.pickBackupFolder();
+        });
+      }
+
+      if (el("backup-files-list")) {
+        el("backup-files-list").addEventListener("click", (ev) => {
+          const t = ev && ev.target;
+          const uri = t && t.getAttribute && t.getAttribute("data-import-uri");
+          if (!uri) return;
+          const b = bridge();
+          if (!b || typeof b.importBackupByUri !== "function") return;
+          try {
+            const res = JSON.parse(b.importBackupByUri(uri));
+            if (res && res.ok) applyImportedKeyText(res.content);
+            else showMsg("导入失败：" + ((res && res.message) || "无法读取备份文件"), "err");
+          } catch (e) { showMsg("导入失败：" + e.message, "err"); }
+        });
+      }
+
+      el("btn-export-key").addEventListener("click", () => {
+        const doc = buildKeyDoc();
+        if (!doc) return showMsg("尚未生成或导入私钥。", "err");
+        const kid = el("key-id").value.trim() || "muselatch-key";
+        const fname = kid + "-PRIVATE-KEEP-SAFE.json";
+        const b = bridge();
+        if (b && typeof b.exportKeyToBackupFolder === "function") {
+          try {
+            const res = JSON.parse(b.exportKeyToBackupFolder(fname, doc));
+            if (res && res.picking_folder) {
+              showMsg("请选择要存放备份的文件夹。", "ok");
+            } else if (res && res.ok) {
+              refreshAppStorageBar();
+              showMsg("已导出私钥备份至：" + (res.folder_path || ((res.folder_name || "MuseLatchKeys") + "/")) + (res.filename || fname), "ok");
+            } else {
+              showMsg("导出失败：" + ((res && res.message) || "请重试"), "err");
+            }
+          } catch (e) { showMsg("导出失败：" + e.message, "err"); }
+          return;
+        }
+        const blob = new Blob([doc], { type: "application/json" });
+        const a = root.document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = fname;
+        a.click();
+        showMsg("已导出私钥备份文件，请妥善保存于本独立设备。", "ok");
+      });
+
+      el("btn-import-trigger").addEventListener("click", () => {
+        const b = bridge();
+        if (b && typeof b.importKeyFile === "function") b.importKeyFile();
+        else el("import-key-file").click();
+      });
+
+      el("priv-seed").addEventListener("input", () => {
+        const priv = el("priv-seed").value.trim();
+        if (!priv) { el("pub-key").value = ""; updateKeyStatusBadge(); return; }
+        try {
+          el("pub-key").value = publicKeyFromPrivate(priv);
+          persistKeyIfAndroid();
+        } catch (_) { el("pub-key").value = ""; }
+        updateKeyStatusBadge();
+      });
+
+      el("import-key-file").addEventListener("change", (ev) => {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        const rd = new FileReader();
+        rd.onload = () => applyImportedKeyText(rd.result);
+        rd.readAsText(file);
+        ev.target.value = "";
+      });
+
+      const refreshBatchCounter = () => {
+        const counter = el("batch-selected-count");
+        if (!counter || !currentParsed || !currentParsed.is_batch) return;
+        counter.textContent = "已勾选 " + checkedSet.size + " / " + currentParsed.batch_items.length + " 条";
+        const signBtn = el("btn-sign-ch");
+        if (signBtn) {
+          signBtn.textContent = checkedSet.size > 0
+            ? ("生成批准码（已选 " + checkedSet.size + " 条）")
+            : "请至少勾选 1 条";
+          signBtn.disabled = checkedSet.size === 0;
+        }
+      };
+
+      const renderSummary = (preserveSelection) => {
+        const raw = el("challenge-in").value.trim();
+        if (!raw) {
+          currentParsed = null;
+          checkedSet.clear();
+          const box = el("visual-summary");
+          if (box) { box.innerHTML = ""; box.classList.add("hidden"); }
+          const signBtn = el("btn-sign-ch");
+          if (signBtn) { signBtn.textContent = "生成批准码"; signBtn.disabled = false; }
+          showMsg("请先粘贴待签核挑战码 JSON。", "err");
+          return null;
+        }
+        try {
+          const info = parseChallengeSummary(raw);
+          const sameChallenge = Boolean(
+            preserveSelection &&
+            currentParsed &&
+            currentParsed.is_batch &&
+            info.is_batch &&
+            currentParsed.target_hash === info.target_hash
+          );
+          currentParsed = info;
+          if (info.is_batch && !sameChallenge) {
+            checkedSet = new Set(info.batch_items.map((it) => it.proposal_id));
+          }
+          const expectedKid = info.challenge && info.challenge.key_id ? String(info.challenge.key_id).trim() : "";
+          const currentKid = el("key-id").value.trim();
+          const kidMismatch = Boolean(expectedKid && currentKid && expectedKid !== currentKid);
+          const box = el("visual-summary");
+          let html =
+            '<div class="summary-grid">' +
+              '<div><div class="kv-k">操作类型</div><div class="kv-v"><strong>' + esc(info.op_label) + '</strong></div></div>' +
+              '<div><div class="kv-k">基准版本</div><div class="kv-v">rev #' + esc(info.base_rev) + '</div></div>' +
+              '<div><div class="kv-k">登记 Key ID</div><div class="kv-v">' + esc(expectedKid || "未指定") + (kidMismatch ? ' <strong style="color:var(--danger)">⚠ 不一致</strong>' : "") + '</div></div>' +
+              '<div><div class="kv-k">目标希</div><div class="kv-v">' + esc(info.target_hash.slice(0, 22)) + '…</div></div>' +
+            '</div>';
+
+          if (info.is_batch) {
+            html +=
+              '<div class="batch-bar">' +
+                '<strong style="font-size:13px" id="batch-selected-count">已勾选 ' + checkedSet.size + ' / ' + info.batch_items.length + ' 条</strong>' +
+                '<div class="row">' +
+                  '<button type="button" class="ghost-btn" id="btn-batch-all">全选</button>' +
+                  '<button type="button" class="ghost-btn" id="btn-batch-none">全不选</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="batch-list" id="batch-items-list">' +
+                info.batch_items.map((it, idx) => {
+                  const isChk = checkedSet.has(it.proposal_id);
+                  return (
+                    '<label class="batch-item' + (isChk ? "" : " unchecked") + '" data-pid="' + esc(it.proposal_id) + '">' +
+                      '<input type="checkbox" class="batch-chk" data-pid="' + esc(it.proposal_id) + '"' + (isChk ? " checked" : "") + '>' +
+                      '<div class="batch-body">' +
+                        '<div class="batch-meta">' +
+                          '<span class="pill pill-accent">#' + (idx + 1) + '</span>' +
+                          '<span><strong>' + esc(it.rule_key || it.proposal_id) + '</strong></span>' +
+                          '<span>' + esc(it.scope) + '</span>' +
+                          '<span style="color:var(--ink-3)">' + esc(it.proposal_id) + '</span>' +
+                        '</div>' +
+                        '<div class="batch-text">' + esc(it.raw_text || "（无原文）") + '</div>' +
+                      '</div>' +
+                    '</label>'
+                  );
+                }).join("") +
+              '</div>';
+          } else {
+            html +=
+              '<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">' +
+                '<div class="kv-k">目标载荷（请核对后再签发）</div>' +
+                '<pre class="kv-v" style="margin:4px 0 0;white-space:pre-wrap;font-size:12.5px">' + esc(info.target_summary) + '</pre>' +
+              '</div>';
+          }
+          clearAnimToken++;
+          if (box.classList) box.classList.remove("fade-out");
+          box.innerHTML = html;
+          box.classList.remove("hidden");
+
+          if (info.is_batch) {
+            const listEl = el("batch-items-list");
+            if (listEl) {
+              listEl.addEventListener("change", (ev) => {
+                const t = ev && ev.target;
+                if (!t || !t.getAttribute) return;
+                const pid = t.getAttribute("data-pid");
+                if (!pid) return;
+                if (t.checked) checkedSet.add(pid);
+                else checkedSet.delete(pid);
+                const row = t.closest ? t.closest(".batch-item") : null;
+                if (row) row.classList.toggle("unchecked", !t.checked);
+                el("receipt-out").value = "";
+                refreshBatchCounter();
+              });
+            }
+            const btnAll = el("btn-batch-all");
+            if (btnAll) btnAll.addEventListener("click", () => {
+              checkedSet = new Set(info.batch_items.map((it) => it.proposal_id));
+              box.querySelectorAll(".batch-chk").forEach((c) => {
+                c.checked = true;
+                const row = c.closest ? c.closest(".batch-item") : null;
+                if (row) row.classList.remove("unchecked");
+              });
+              el("receipt-out").value = "";
+              refreshBatchCounter();
+            });
+            const btnNone = el("btn-batch-none");
+            if (btnNone) btnNone.addEventListener("click", () => {
+              checkedSet.clear();
+              box.querySelectorAll(".batch-chk").forEach((c) => {
+                c.checked = false;
+                const row = c.closest ? c.closest(".batch-item") : null;
+                if (row) row.classList.add("unchecked");
+              });
+              el("receipt-out").value = "";
+              refreshBatchCounter();
+            });
+            refreshBatchCounter();
+          } else {
+            const signBtn = el("btn-sign-ch");
+            if (signBtn) { signBtn.textContent = "生成批准码"; signBtn.disabled = false; }
+          }
+
+          if (kidMismatch) {
+            showMsg("注意：挑战码登记的 Key ID 为「" + expectedKid + "」，与当前「" + currentKid + "」不一致，请展开密钥管理确认。", "err");
+          } else if (info.is_batch) {
+            showMsg("已解析批量挑战码（共 " + info.batch_items.length + " 条），可逐条取消不需要的条目后点击「生成批准码」。", "ok");
+          } else {
+            showMsg("挑战码校验通过，确认无误后点击「生成批准码」。", "ok");
+          }
+          return info;
+        } catch (e) {
+          showMsg("解析挑战码失败：" + e.message, "err");
+          return null;
+        }
+      };
+
+      el("btn-paste-ch").addEventListener("click", async () => {
+        const b = bridge();
+        let pasted = "";
+        if (b && typeof b.readFromClipboard === "function") {
+          try {
+            const res = JSON.parse(b.readFromClipboard());
+            if (res && res.ok) pasted = String(res.text || "").trim();
+          } catch (_) {}
+        } else if (root.navigator && root.navigator.clipboard && typeof root.navigator.clipboard.readText === "function") {
+          try { pasted = String(await root.navigator.clipboard.readText()).trim(); } catch (_) {}
+        }
+        if (!pasted) {
+          if (typeof el("challenge-in").focus === "function") el("challenge-in").focus();
+          return showMsg("未读取到剪贴板文本，请长按输入框直接粘贴。", "err");
+        }
+        el("challenge-in").value = pasted;
+        el("receipt-out").value = "";
+        renderSummary(false);
+      });
+
+      let clearAnimToken = 0;
+      const hideSummaryWithFade = (box) => {
+        if (!box || !box.classList) return;
+        if (box.classList.contains("hidden")) {
+          box.innerHTML = "";
+          return;
+        }
+        const myToken = ++clearAnimToken;
+        box.classList.add("fade-out");
+        const finish = () => {
+          if (myToken !== clearAnimToken) return;
+          box.classList.remove("fade-out");
+          box.innerHTML = "";
+          box.classList.add("hidden");
+        };
+        if (typeof setTimeout === "function") {
+          setTimeout(finish, 200);
+        } else {
+          finish();
+        }
+      };
+
+      el("btn-clear-ch").addEventListener("click", () => {
+        el("challenge-in").value = "";
+        el("receipt-out").value = "";
+        currentParsed = null;
+        checkedSet.clear();
+        hideSummaryWithFade(el("visual-summary"));
+        const signBtn = el("btn-sign-ch");
+        if (signBtn) { signBtn.textContent = "生成批准码"; signBtn.disabled = false; }
+        if (typeof el("challenge-in").focus === "function") el("challenge-in").focus();
+        showMsg("已清空挑战码与上次结果。", "ok");
+      });
+
+      el("btn-parse-ch").addEventListener("click", () => renderSummary(false));
+      el("challenge-in").addEventListener("input", () => {
+        const raw = el("challenge-in").value.trim();
+        el("receipt-out").value = "";
+        if (!raw) {
+          currentParsed = null;
+          checkedSet.clear();
+          hideSummaryWithFade(el("visual-summary"));
+          const signBtn = el("btn-sign-ch");
+          if (signBtn) { signBtn.textContent = "生成批准码"; signBtn.disabled = false; }
+          return;
+        }
+        if (raw.startsWith("{") && raw.endsWith("}")) {
+          try {
+            JSON.parse(raw);
+            renderSummary(false);
+          } catch (_) {}
+        }
+      });
+
+      el("btn-sign-ch").addEventListener("click", () => {
+        const priv = el("priv-seed").value.trim();
+        if (!priv) {
+          const drawer = el("key-drawer");
+          if (drawer) drawer.open = true;
+          return showMsg("请先在下方展开「密钥管理与备份」生成或导入私钥。", "err");
+        }
+        const info = renderSummary(true);
+        if (!info) return;
+        try {
+          const signOpts = {
+            challenge: info.challenge,
+            privateSeedB64: priv,
+            keyId: el("key-id").value.trim(),
+            ttlSeconds: Number(el("ttl-sec").value || 300),
+          };
+          if (info.is_batch) {
+            signOpts.selectedProposalIds = Array.from(checkedSet);
+          }
+          const rcpt = signChallenge(signOpts);
+          el("receipt-out").value = JSON.stringify(rcpt, null, 2);
+          const extra = info.is_batch ? ("，本次包含 " + rcpt.selected_proposal_ids.length + " 条提议") : "";
+          showMsg("已离线签发批准码（ID: " + rcpt.receipt_id + extra + "），点击「复制批准码」贴回 MuseLatch 即可。", "ok");
+        } catch (e) { showMsg("签发失败：" + e.message, "err"); }
+      });
+
+      el("btn-copy-rcpt").addEventListener("click", async () => {
+        const v = el("receipt-out").value.trim();
+        if (!v) return showMsg("请先生成批准码。", "err");
+        await copyTextUnified("MuseLatch Approval Receipt", v, "已复制批准码 JSON，请贴回 MuseLatch 执行。", el("receipt-out"));
+      });
+
+      el("btn-download-rcpt").addEventListener("click", () => {
+        const v = el("receipt-out").value.trim();
+        if (!v) return showMsg("请先生成批准码。", "err");
+        const blob = new Blob([v], { type: "application/json" });
+        const a = root.document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "muselatch-approval-receipt.json";
+        a.click();
+      });
+    };
+    if (root.document.readyState === "loading") root.document.addEventListener("DOMContentLoaded", bind);
+    else bind();
+  }
+})(globalThis);
+</script>
+</body>
+</html>

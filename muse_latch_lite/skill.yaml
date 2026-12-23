@@ -1,5 +1,0 @@
-name: muse_latch_lite
-title: MuseLatch Lite 单对话交接
-description: 仅在用户明确启用 MuseLatch Lite 的项目中使用。合并多项待答选择，按版本核对答复，区分执行与核验状态，换班时接续已有记录。纯文字协作，不执行安装或平台授权。
-category: Work and knowledge
-include_in_prompt: false

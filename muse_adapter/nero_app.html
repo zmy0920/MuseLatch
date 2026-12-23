@@ -1,0 +1,1722 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MuseLatch 0.4.5 · 指令库与执行巡查</title>
+<style>
+:root{
+  --bg-a:#eef3ff;
+  --bg-b:#f4edff;
+  --bg-c:#e8f8f5;
+  --glass:rgba(255,255,255,.56);
+  --glass-strong:rgba(255,255,255,.78);
+  --glass-subtle:rgba(255,255,255,.42);
+  --glass-inset:rgba(255,255,255,.92);
+  --border:rgba(255,255,255,.76);
+  --line:rgba(82,102,154,.14);
+  --border-hover:rgba(76,110,245,.34);
+  --ink:#1a2238;
+  --ink-2:#475472;
+  --ink-3:#6e7d9f;
+  --accent:#4c6ef5;
+  --accent-2:#7c5cff;
+  --accent-grad:linear-gradient(135deg,#5a7cff 0%,#8366ff 100%);
+  --ok:#0f8f63;
+  --ok-bg:rgba(220,250,238,.78);
+  --ok-ink:#0b6b4b;
+  --ok-border:rgba(15,143,99,.28);
+  --danger:#c92d4d;
+  --danger-bg:rgba(255,233,238,.82);
+  --danger-border:rgba(201,45,77,.28);
+  --warn:#a8620a;
+  --warn-bg:rgba(255,244,218,.84);
+  --warn-border:rgba(204,142,32,.32);
+  --info-bg:rgba(228,238,255,.82);
+  --info-ink:#2850b8;
+  --info-border:rgba(76,110,245,.26);
+  --shadow-sm:0 1px 0 var(--glass-inset) inset,0 6px 20px rgba(48,68,128,.06);
+  --shadow-md:0 1px 0 var(--glass-inset) inset,0 14px 36px rgba(48,68,128,.10);
+  --shadow-lg:0 1px 0 var(--glass-inset) inset,0 20px 50px rgba(48,68,128,.13);
+  --blur:blur(22px) saturate(165%);
+  --radius-sm:11px;
+  --radius-md:16px;
+  --radius-lg:22px;
+  --t-fast:220ms;
+  --t-mid:360ms;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+
+*{box-sizing:border-box}
+html,body{
+  margin:0;padding:0;min-height:100%;
+  background:
+    radial-gradient(960px 640px at 8% -4%,rgba(164,195,255,.45),transparent 62%),
+    radial-gradient(880px 580px at 94% 12%,rgba(206,178,255,.40),transparent 60%),
+    radial-gradient(780px 560px at 52% 98%,rgba(148,235,216,.38),transparent 62%),
+    linear-gradient(145deg,var(--bg-a) 0%,var(--bg-b) 52%,var(--bg-c) 100%);
+  background-attachment:fixed;
+  color:var(--ink);
+  font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+
+/* Floating ambient bubbles (pure CSS, zero layout impact) */
+.ambient-bubbles{
+  position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0;
+}
+.bubble{
+  position:absolute;border-radius:50%;
+  background:radial-gradient(circle at 30% 28%,rgba(255,255,255,.88) 0%,rgba(255,255,255,.22) 48%,rgba(130,165,255,.10) 100%);
+  border:1px solid rgba(255,255,255,.68);
+  box-shadow:0 12px 32px rgba(76,110,245,.10),inset 0 2px 10px rgba(255,255,255,.9);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  animation:bubbleFloat 18s ease-in-out infinite;
+  will-change:transform,opacity;
+}
+.bubble.b1{width:190px;height:190px;top:6%;left:4%;animation-duration:20s;opacity:.75}
+.bubble.b2{width:120px;height:120px;top:18%;right:7%;animation-duration:16s;animation-delay:-4s;opacity:.7;background:radial-gradient(circle at 30% 28%,rgba(255,255,255,.9) 0%,rgba(205,180,255,.24) 60%,rgba(140,120,255,.08) 100%)}
+.bubble.b3{width:230px;height:230px;bottom:4%;right:-3%;animation-duration:24s;animation-delay:-8s;opacity:.62;background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.86) 0%,rgba(155,238,218,.26) 58%,rgba(64,196,170,.08) 100%)}
+.bubble.b4{width:84px;height:84px;bottom:22%;left:12%;animation-duration:14s;animation-delay:-2s;opacity:.68}
+.bubble.b5{width:64px;height:64px;top:56%;left:46%;animation-duration:19s;animation-delay:-6s;opacity:.55;background:radial-gradient(circle at 30% 28%,rgba(255,255,255,.92) 0%,rgba(255,204,224,.24) 62%,transparent 100%)}
+
+@keyframes bubbleFloat{
+  0%,100%{transform:translate3d(0,0,0) scale(1)}
+  33%{transform:translate3d(14px,-22px,0) scale(1.04)}
+  66%{transform:translate3d(-12px,-10px,0) scale(.97)}
+}
+@keyframes fadeInUp{
+  from{opacity:0;transform:translate3d(0,10px,0)}
+  to{opacity:1;transform:translate3d(0,0,0)}
+}
+@keyframes fadeInSoft{
+  from{opacity:0}
+  to{opacity:1}
+}
+@keyframes fadeOutSoft{
+  from{opacity:1;transform:translate3d(0,0,0)}
+  to{opacity:0;transform:translate3d(0,-6px,0)}
+}
+.fade-out{
+  animation:fadeOutSoft 180ms var(--ease) forwards!important;
+}
+
+header,.banner,main{position:relative;z-index:1}
+
+button,input,textarea,select{
+  font:inherit;color:inherit;
+  background:var(--glass-strong);
+  border:1px solid var(--line);
+  border-radius:var(--radius-sm);
+  max-width:100%;
+  transition:transform var(--t-fast) var(--ease),background var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease),opacity var(--t-fast) var(--ease);
+}
+input:focus,textarea:focus,select:focus{
+  outline:none;border-color:rgba(76,110,245,.52);
+  background:rgba(255,255,255,.94);
+  box-shadow:0 0 0 4px rgba(76,110,245,.12);
+}
+button{
+  cursor:pointer;padding:7px 13px;font-weight:500;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  box-shadow:0 1px 0 rgba(255,255,255,.85) inset,0 2px 8px rgba(48,68,128,.04);
+}
+button:hover:not(:disabled):not(.active):not(.primary):not(.danger-btn){
+  background:rgba(255,255,255,.95);border-color:var(--border-hover);
+  box-shadow:0 6px 16px rgba(76,110,245,.12);transform:translateY(-1px);
+}
+button:active:not(:disabled){transform:translateY(0) scale(.985)}
+button:disabled{opacity:.48;cursor:not-allowed}
+
+.primary{
+  background:var(--accent-grad);color:#fff;border-color:transparent;font-weight:600;
+  box-shadow:0 6px 18px rgba(76,110,245,.28),inset 0 1px 0 rgba(255,255,255,.35);
+}
+.primary:hover:not(:disabled){
+  background:linear-gradient(135deg,#486cf5 0%,#7252f8 100%);color:#fff;
+  box-shadow:0 10px 24px rgba(76,110,245,.34);
+}
+.danger-btn{color:var(--danger);border-color:var(--danger-border);background:var(--danger-bg)}
+.danger-btn:hover:not(:disabled){background:#fff0f3;border-color:rgba(201,45,77,.46)}
+.btn-sm{font-size:12.5px;padding:6px 11px;border-radius:10px}
+input,textarea,select{padding:9px 12px;width:100%}
+textarea{min-height:94px;resize:vertical}
+
+header{
+  position:sticky;top:0;z-index:25;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding:12px 22px;
+  background:rgba(255,255,255,.64);
+  backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
+  border-bottom:1px solid var(--border);
+  box-shadow:0 1px 0 rgba(255,255,255,.88) inset,0 8px 26px rgba(48,68,128,.06);
+  animation:fadeInSoft var(--t-mid) var(--ease);
+}
+.brand-wrap{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.logo{
+  display:grid;place-items:center;width:30px;height:30px;border-radius:11px;
+  background:var(--accent-grad);color:#fff;font-weight:700;font-size:14.5px;flex-shrink:0;
+  box-shadow:0 6px 16px rgba(76,110,245,.30),inset 0 1px 0 rgba(255,255,255,.45);
+}
+.brand-title{font-size:15px;font-weight:700;letter-spacing:-.01em}
+.mode-pill{
+  display:inline-flex;align-items:center;gap:5px;padding:3px 11px;border-radius:999px;
+  background:var(--info-bg);border:1px solid var(--info-border);color:var(--info-ink);
+  font-size:12px;font-weight:600;
+}
+.header-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.meta-pill{
+  display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;
+  background:var(--glass-strong);border:1px solid var(--border);
+  font-size:11.5px;color:var(--ink-2);font-variant-numeric:tabular-nums;
+  box-shadow:0 1px 0 rgba(255,255,255,.85) inset;
+}
+.drawer-toggle{display:none}
+
+.banner{
+  max-width:1200px;margin:12px auto 0;padding:11px 16px;border-radius:var(--radius-md);
+  backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
+  font-size:13px;line-height:1.55;box-shadow:var(--shadow-sm);
+  animation:fadeInUp var(--t-mid) var(--ease);
+}
+.banner-notice{background:var(--glass);border:1px solid var(--border);color:var(--ink-2)}
+.banner-warn{background:var(--warn-bg);border:1px solid var(--warn-border);color:var(--warn);font-weight:500}
+.banner-danger{background:var(--danger-bg);border:1px solid var(--danger-border);color:var(--danger);font-weight:500}
+.banner-ok{background:var(--ok-bg);border:1px solid var(--ok-border);color:var(--ok-ink);font-weight:500}
+.hidden{display:none!important}
+
+main{
+  display:grid;grid-template-columns:268px minmax(0,1fr);gap:20px;
+  max-width:1200px;margin:0 auto;padding:16px 20px 68px;align-items:start;
+}
+#side-wrap{
+  position:sticky;top:74px;
+  background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
+  border:1px solid var(--border);border-radius:var(--radius-lg);
+  padding:16px 12px;box-shadow:var(--shadow-md);
+  animation:fadeInUp var(--t-mid) var(--ease);
+}
+.nav-section{margin-bottom:14px}
+.nav-section h3{margin:0 0 7px;padding:0 10px;font-size:11px;letter-spacing:.8px;color:var(--ink-3);text-transform:uppercase;font-weight:700}
+.nav-item{
+  display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;
+  padding:8px 11px;margin:3px 0;background:transparent;border:1px solid transparent;border-radius:12px;
+  color:var(--ink-2);font-size:13px;box-shadow:none;
+}
+.nav-item:hover{background:rgba(255,255,255,.76);border-color:rgba(255,255,255,.9);color:var(--ink);transform:translateX(2px)}
+.nav-item.active,
+.nav-item.active:hover:not(:disabled){
+  background:var(--accent-grad);color:#fff;border-color:transparent;font-weight:600;
+  box-shadow:0 6px 16px rgba(76,110,245,.26);transform:none;
+}
+.nav-child{padding-left:22px;font-size:12.5px}
+.draft-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#f59e0b;margin-left:6px;box-shadow:0 0 0 3px rgba(245,158,11,.22)}
+
+.panel{
+  background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
+  border:1px solid var(--border);border-radius:var(--radius-lg);
+  padding:20px;box-shadow:var(--shadow-md);
+  min-width:0;max-width:100%;
+  animation:fadeInUp var(--t-mid) var(--ease);
+}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:15px;min-width:0;max-width:100%}
+.toolbar>div{min-width:0;max-width:100%}
+.tabs{display:flex;gap:7px;flex-wrap:wrap;min-width:0;max-width:100%}
+.tab-btn{
+  border-radius:999px;padding:6px 14px;font-size:13px;
+  background:rgba(255,255,255,.55);border:1px solid var(--border);color:var(--ink-2);
+}
+.tab-btn.active,
+.tab-btn.active:hover:not(:disabled){
+  background:var(--accent-grad);color:#fff;border-color:transparent;font-weight:600;
+  box-shadow:0 8px 20px rgba(76,110,245,.30);transform:none;
+}
+.inbox-count{
+  display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;
+  padding:0 6px;margin-left:6px;border-radius:999px;font-size:11px;font-weight:700;
+  background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-border);
+}
+.tab-btn.active .inbox-count{background:rgba(255,255,255,.26);color:#fff;border-color:rgba(255,255,255,.45)}
+
+.rule-card{
+  background:var(--glass-strong);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border:1px solid var(--border);border-radius:var(--radius-md);
+  padding:15px 17px;margin-bottom:11px;
+  box-shadow:var(--shadow-sm);
+  transition:transform var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease);
+  animation:fadeInUp var(--t-mid) var(--ease);
+}
+.rule-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-md);border-color:rgba(76,110,245,.26)}
+.rule-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:7px}
+.rule-key{font-weight:700;font-size:14.2px;color:var(--ink)}
+.badges{display:flex;gap:6px;flex-wrap:wrap}
+.badge{
+  display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;
+  font-size:11.5px;font-weight:500;background:rgba(255,255,255,.72);
+  border:1px solid var(--line);color:var(--ink-2);
+}
+.badge-lock{background:var(--warn-bg);border-color:var(--warn-border);color:var(--warn)}
+.badge-info{background:var(--info-bg);border-color:var(--info-border);color:var(--info-ink)}
+.badge-danger{background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger)}
+.badge-ok{background:var(--ok-bg);border-color:var(--ok-border);color:var(--ok-ink)}
+.rule-text{margin:0;white-space:pre-wrap;word-break:break-word;color:var(--ink);font-size:13.5px}
+.rule-meta{margin-top:9px;font-size:12px;color:var(--ink-3);display:flex;gap:12px;flex-wrap:wrap}
+.card-actions{margin-top:11px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+.editor-box{
+  background:rgba(255,255,255,.68);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  border:1px solid var(--border);border-radius:var(--radius-md);
+  padding:16px;margin-bottom:16px;box-shadow:var(--shadow-sm);
+  animation:fadeInUp var(--t-mid) var(--ease);
+}
+.field{margin-bottom:10px}
+.field label{display:block;font-size:12.5px;color:var(--ink-2);margin-bottom:4px;font-weight:600}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.empty-box{
+  padding:28px 18px;text-align:center;color:var(--ink-3);
+  background:rgba(255,255,255,.46);border:1px dashed rgba(82,102,154,.26);border-radius:var(--radius-md);
+  animation:fadeInSoft var(--t-mid) var(--ease);
+}
+.detail-box{
+  margin-top:12px;padding:15px;border-radius:var(--radius-md);
+  background:rgba(255,255,255,.62);border:1px solid var(--border);
+  box-shadow:var(--shadow-sm);animation:fadeInUp var(--t-mid) var(--ease);
+}
+
+/* Quick Toggle Rules (0.3.1+) */
+.quick-toggles-box{
+  margin-bottom:15px;padding:14px 15px;border-radius:var(--radius-md);
+  background:linear-gradient(135deg,rgba(232,240,255,.72),rgba(241,234,255,.66));
+  border:1px solid rgba(255,255,255,.82);
+  box-shadow:var(--shadow-sm);
+  animation:fadeInUp var(--t-mid) var(--ease);
+}
+.quick-toggles-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.quick-toggles-list{display:flex;flex-direction:column;gap:9px}
+.toggle-row{
+  display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;
+  padding:10px 13px;border-radius:14px;
+  background:rgba(255,255,255,.76);border:1px solid var(--border);
+  box-shadow:0 2px 10px rgba(48,68,128,.04);
+  transition:transform var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease);
+}
+.toggle-row:hover{transform:translateY(-1px);box-shadow:var(--shadow-sm)}
+.toggle-info{flex:1 1 210px;min-width:0}
+.toggle-title{font-weight:600;font-size:13.5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--ink)}
+.toggle-desc{font-size:12px;color:var(--ink-2);margin-top:3px;line-height:1.45}
+.switch-btn{
+  display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;
+  font-size:12.5px;font-weight:600;cursor:pointer;border:1px solid transparent;
+  transition:transform var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease),background var(--t-fast) var(--ease);
+}
+.switch-btn.is-on{background:var(--ok-bg);border-color:var(--ok-border);color:var(--ok-ink)}
+.switch-btn.is-off{background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger)}
+.switch-btn:disabled{opacity:.52;cursor:not-allowed}
+.switch-dot{width:9px;height:9px;border-radius:50%;display:inline-block;background:currentColor;box-shadow:0 0 0 3px rgba(255,255,255,.55)}
+.toggle-opt{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink-2);margin:4px 0 9px;cursor:pointer}
+.toggle-opt input{width:auto;margin:0;accent-color:var(--accent)}
+
+/* Execution Patrol Panel (0.4.x) */
+.patrol-cadence{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 12px}
+.patrol-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin:10px 0 14px}
+.patrol-stat{
+  padding:13px 14px;border-radius:15px;
+  background:rgba(255,255,255,.80);border:1px solid var(--border);
+  box-shadow:var(--shadow-sm);
+  transition:transform var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease);
+  animation:fadeInUp var(--t-mid) var(--ease);
+}
+.patrol-stat:hover{transform:translateY(-2px);box-shadow:var(--shadow-md)}
+.patrol-stat .kv-k{font-size:12px;color:var(--ink-2);font-weight:600}
+.patrol-stat .num{font-size:24px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums;line-height:1.1}
+.patrol-stat.is-ok{background:linear-gradient(155deg,rgba(232,253,245,.90),rgba(255,255,255,.80))}
+.patrol-stat.is-ok .num{color:var(--ok)}
+.patrol-stat.is-viol{background:linear-gradient(155deg,rgba(255,235,240,.92),rgba(255,255,255,.80))}
+.patrol-stat.is-viol .num{color:var(--danger)}
+.patrol-stat.is-pend{background:linear-gradient(155deg,rgba(255,245,222,.92),rgba(255,255,255,.80))}
+.patrol-stat.is-pend .num{color:var(--warn)}
+.patrol-stat.is-uncov{background:linear-gradient(155deg,rgba(234,240,255,.90),rgba(255,255,255,.80))}
+.patrol-stat.is-uncov .num{color:#495a88}
+#stalled-alerts-box .rule-card,#collector-errors-box .rule-text{color:var(--ink)}
+#stalled-alerts-box .rule-card{background:rgba(255,255,255,.86)!important;border-color:var(--danger-border)}
+
+/* Mobile Responsiveness */
+@media (max-width:860px){
+  header{padding:10px 14px;max-width:100%}
+  .drawer-toggle{display:inline-flex}
+  .header-meta{width:100%;max-width:100%;justify-content:flex-start}
+  .meta-pill{max-width:100%;overflow-wrap:anywhere}
+  main{grid-template-columns:minmax(0,1fr);width:100%;max-width:100%;padding:12px 12px 60px;gap:14px}
+  #side-wrap{position:static;display:none;min-width:0;max-width:100%}
+  #side-wrap.open{display:block;animation:fadeInUp var(--t-fast) var(--ease)}
+  #main-panel,.panel{padding:15px 13px;border-radius:18px;width:100%;min-width:0;max-width:100%}
+  .editor-box,.rule-card,.quick-toggles-box,.detail-box,.patrol-stat,.field{min-width:0;max-width:100%}
+  .tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch;width:100%;min-width:0;max-width:100%}
+  .tab-btn{white-space:nowrap;flex-shrink:0}
+  .field-row{grid-template-columns:minmax(0,1fr)}
+  .patrol-grid{grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;max-width:100%}
+  .banner{margin:10px 12px 0;padding:10px 13px;max-width:calc(100% - 24px)}
+  .bubble.b1{width:130px;height:130px}
+  .bubble.b3{width:150px;height:150px}
+}
+@media (prefers-reduced-motion:reduce){
+  .bubble,.banner,.panel,.rule-card,.editor-box,.patrol-stat,.quick-toggles-box{animation:none!important}
+  button,.nav-item,.rule-card,.patrol-stat,.toggle-row{transition:none!important}
+}
+</style>
+</head>
+<body>
+<div class="ambient-bubbles" aria-hidden="true">
+  <span class="bubble b1"></span>
+  <span class="bubble b2"></span>
+  <span class="bubble b3"></span>
+  <span class="bubble b4"></span>
+  <span class="bubble b5"></span>
+</div>
+<header>
+  <div class="brand-wrap">
+    <button type="button" class="drawer-toggle btn-sm" id="btn-drawer">范围菜单</button>
+    <span class="logo">M</span>
+    <span class="brand-title">MuseLatch 0.4.5 · 指令库</span>
+    <span class="mode-pill" id="mode-badge">加载中…</span>
+  </div>
+  <div class="header-meta">
+    <span class="meta-pill" id="meta-rev">ledger_rev: -</span>
+    <span class="meta-pill" id="meta-seq">export_seq: -</span>
+    <span class="meta-pill" id="meta-snapshot-at">snapshot_at: -</span>
+    <button type="button" class="btn-sm" id="btn-refresh">刷新回读</button>
+  </div>
+</header>
+
+<div class="banner banner-notice" id="status-notice">唯一规则库架构：空间与对话均可提交逐字修改提议；正式授权未开启前所有修改保持待核状态，不冒充生效。</div>
+<div class="banner banner-ok hidden" id="feedback-banner"></div>
+<div class="banner banner-danger hidden" id="stale-banner"></div>
+<div class="banner banner-warn hidden" id="boundary-banner"></div>
+
+<main>
+  <aside id="side-wrap">
+    <nav id="side-nav" aria-label="项目与对话范围导航"></nav>
+  </aside>
+  <section class="panel" id="main-panel">
+    <div class="toolbar">
+      <div>
+        <h2 id="scope-title" style="margin:0;font-size:17px">加载中…</h2>
+        <div id="scope-subtitle" style="font-size:12.5px;color:var(--ink-3)"></div>
+      </div>
+      <div class="tabs" id="tab-bar">
+        <button type="button" class="tab-btn active" data-tab="rules">有效规则</button>
+        <button type="button" class="tab-btn" data-tab="inbox" id="tab-inbox-btn">待决主入口<span class="inbox-count" id="inbox-badge">0</span></button>
+        <button type="button" class="tab-btn" data-tab="history">变更历史</button>
+        <button type="button" class="tab-btn" data-tab="patrol" id="tab-patrol-btn">执行巡查</button>
+        <button type="button" class="tab-btn" data-tab="manage" id="tab-manage-btn">空间直管</button>
+      </div>
+    </div>
+
+    <div class="editor-box hidden" id="proposal-editor">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px">
+        <strong id="editor-heading">向唯一规则库提交逐字修改提议（空间入口）</strong>
+        <span class="badge badge-info" id="editor-scope-pill">scope: -</span>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="draft-key">规则键（例如：书单长度）</label>
+          <input type="text" id="draft-key" placeholder="输入要修改或新增的规则键">
+        </div>
+        <div class="field">
+          <label for="draft-expires">可选：临时失效时间（带时区 ISO-8601，留空为长期）</label>
+          <input type="text" id="draft-expires" placeholder="如 2031-05-01T20:00:00+08:00">
+        </div>
+      </div>
+      <div class="field">
+        <label for="draft-text">逐字原文（原样保存，程序绝不改写）</label>
+        <textarea id="draft-text" placeholder="请输入希望生效的完整逐字指令原文…"></textarea>
+      </div>
+      <label class="toggle-opt">
+        <input type="checkbox" id="draft-ui-toggle">
+        设为开/关型基础规则（在指令库顶部提供一键快捷开关，如「申请不回复一直提醒」，切换开关仍需批准确认）
+      </label>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <small style="color:var(--ink-3)">草稿按当前范围独立暂存，切换项目/对话不会串草稿；提交后经唯一规则库回读确认并进入「待决主入口」。</small>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="btn-sm" id="btn-clear-draft">清空当前草稿</button>
+          <button type="button" class="primary btn-sm" id="btn-submit-proposal">提交逐字提议并回读</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-bottom:12px">
+      <input type="search" id="search-input" placeholder="按规则键、原文或来源筛选">
+    </div>
+    <div id="content-area"></div>
+    <div id="detail-drawer" class="detail-box hidden"></div>
+    <div id="manage-panel" class="editor-box hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px">
+        <strong>空间直管（项目 / 对话 / 外部批准凭证 · 免命令行）</strong>
+        <span class="badge badge-info" id="approver-status-pill">外部签发公钥: 未配置</span>
+      </div>
+      <div id="approver-bind-box" class="detail-box" style="margin-bottom:12px">
+        <div style="margin-bottom:6px"><strong>首次图形配置：绑定独立设备 Ed25519 公钥（免命令行，仅绑定一次即锁定）</strong></div>
+        <div class="field-row">
+          <div class="field">
+            <label for="bind-key-id">外部设备密钥 ID（从离线签批器复制）</label>
+            <input type="text" id="bind-key-id" placeholder="例如：example-device-ed25519-01">
+          </div>
+          <div class="field">
+            <label for="bind-pubkey">Ed25519 公钥（严禁填私钥）</label>
+            <input type="text" id="bind-pubkey" placeholder="粘贴独立设备离线签批器生成的公钥">
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <small style="color:var(--ink-3)">请先在独立手机/电脑打开 <code>offline_approver/MuseLatch-Offline-Approver.html</code> 生成密钥并复制公钥。</small>
+          <button type="button" class="primary btn-sm" id="btn-bind-pubkey">首次绑定并锁定公钥</button>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="mg-proj-id">新建项目 ID（如 work2）</label>
+          <input type="text" id="mg-proj-id" placeholder="字母/数字/下划线">
+        </div>
+        <div class="field">
+          <label for="mg-proj-name">项目名称（如 季度复盘）</label>
+          <input type="text" id="mg-proj-name" placeholder="输入项目显示名称">
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;margin-bottom:14px">
+        <button type="button" class="primary btn-sm" id="btn-mg-create-project">提交新建项目</button>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="mg-chat-id">对话 ID（如 chat_new）</label>
+          <input type="text" id="mg-chat-id" placeholder="新建或已有对话 ID">
+        </div>
+        <div class="field">
+          <label for="mg-chat-name">对话名称（新建必填）</label>
+          <input type="text" id="mg-chat-name" placeholder="输入对话显示名称">
+        </div>
+        <div class="field">
+          <label for="mg-chat-proj">归属项目 ID（留空则解绑）</label>
+          <input type="text" id="mg-chat-proj" placeholder="目标项目 ID">
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;margin-bottom:14px">
+        <button type="button" class="primary btn-sm" id="btn-mg-bind-chat">提交对话归属</button>
+      </div>
+      <div id="receipt-box" class="detail-box" style="margin-top:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px">
+          <strong>外部可信批准凭证（Ed25519 Receipt · 无模拟授权）</strong>
+          <small style="color:var(--ink-3)">正式写入需由可信入口对下方 Challenge 签名后粘贴执行</small>
+        </div>
+        <div class="field">
+          <label for="challenge-preview">当前待签核挑战（Canonical Approval Challenge）</label>
+          <textarea id="challenge-preview" readonly placeholder="点击任一正式操作或「获取批准挑战」后自动生成…"></textarea>
+        </div>
+        <div class="field">
+          <label for="receipt-input">粘贴外部可信入口签发的批准凭证 JSON</label>
+          <textarea id="receipt-input" placeholder='{"format":"muselatch-approval-receipt/v1","receipt_id":"...","signature":"..."}'></textarea>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn-sm" id="btn-copy-challenge">一键复制 Challenge</button>
+            <button type="button" class="btn-sm" id="btn-backup-create">图形一键创建备份</button>
+          </div>
+          <button type="button" class="primary btn-sm" id="btn-execute-receipt">核验凭证并正式执行</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="./nero_adapter.js"></script>
+<script id="nero-app-script">
+(function (root) {
+  "use strict";
+
+  function esc(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function formatMs(ms) {
+    if (ms == null) return "-";
+    try { return new Date(ms).toISOString(); } catch (_) { return String(ms); }
+  }
+
+  function isValidScope(state, scope) {
+    if (!state || !scope) return false;
+    if (scope === "global") return true;
+    if (scope.startsWith("p:")) {
+      const pid = scope.slice(2);
+      return (state.projects || []).some((p) => p.id === pid);
+    }
+    if (scope.startsWith("c:")) {
+      const parts = scope.split(":");
+      if (parts.length !== 3) return false;
+      return (state.chats || []).some((c) => c.id === parts[1] && Number(c.epoch) === Number(parts[2]));
+    }
+    return false;
+  }
+
+  function pickValidScope(state, preferred) {
+    if (preferred && isValidScope(state, preferred)) return preferred;
+    if (preferred && preferred.startsWith("c:")) {
+      const cid = preferred.split(":")[1];
+      const moved = (state.chats || []).find((c) => c.id === cid);
+      if (moved) return "c:" + moved.id + ":" + moved.epoch;
+    }
+    if (state.chats && state.chats.length > 0) return "c:" + state.chats[0].id + ":" + state.chats[0].epoch;
+    if (state.projects && state.projects.length > 0) return "p:" + state.projects[0].id;
+    return "global";
+  }
+
+  function detectBoundaryCrossed(state, eff, nowMs) {
+    if (!state || state.snapshot_at_ms == null || nowMs == null) return null;
+    if (eff && eff.next_transition_ms != null && nowMs >= eff.next_transition_ms) {
+      return {
+        boundary_ms: eff.next_transition_ms,
+        message: "本地时间已跨越临时规则时间边界（" + formatMs(eff.next_transition_ms) + "），请点击「刷新回读」获取最新有效状态。",
+      };
+    }
+    for (const r of state.rules || []) {
+      if (r.pending_activation && r.effective_at != null && nowMs >= r.effective_at) {
+        return { boundary_ms: r.effective_at, message: "本地时间已跨越规则「" + r.key + "」生效起点，请刷新回读。" };
+      }
+      if (r.enabled && r.until != null && nowMs >= r.until) {
+        return { boundary_ms: r.until, message: "本地时间已跨越临时规则「" + r.key + "」失效时刻，请刷新回读。" };
+      }
+    }
+    return null;
+  }
+
+  function createEditableController(options) {
+    const doc = options.document || root.document;
+    const adapter = options.adapter;
+    const nowFn = options.nowFn || (() => Date.now());
+
+    const ctx = {
+      state: null,
+      effective: null,
+      inbox: [],
+      editable: false,
+      db_purpose: "standard",
+      formal_write_enabled: false,
+      scope: null,
+      tab: "rules",
+      search: "",
+      error: null,
+      feedback: null,
+      boundaryWarning: null,
+      detail: null,
+      approver: { configured: false, key_id: null },
+      pendingChallenge: null,
+      pendingAction: null,
+      patrolConfig: { enabled: true, read_only: true, cadence_minutes: { executing: 5, normal: 10, low: 15, idle: null } },
+      patrolResult: null,
+      // Drafts strictly isolated per scope so switching project/chat NEVER leaks drafts!
+      draftsByScope: Object.create(null),
+    };
+
+    let reqToken = 0;
+
+    function el(id) { return doc.getElementById(id); }
+
+    function saveCurrentDraftFromInputs() {
+      if (!ctx.scope) return;
+      const kEl = el("draft-key");
+      const tEl = el("draft-text");
+      const eEl = el("draft-expires");
+      const gEl = el("draft-ui-toggle");
+      if (!kEl || !tEl || !eEl) return;
+      const key = kEl.value || "";
+      const text = tEl.value || "";
+      const expires = eEl.value || "";
+      const uiToggle = Boolean(gEl && gEl.checked);
+      if (key || text || expires || uiToggle) {
+        ctx.draftsByScope[ctx.scope] = { key, text, expires, uiToggle };
+      } else {
+        delete ctx.draftsByScope[ctx.scope];
+      }
+    }
+
+    function restoreDraftInputsForScope(scope) {
+      const kEl = el("draft-key");
+      const tEl = el("draft-text");
+      const eEl = el("draft-expires");
+      const gEl = el("draft-ui-toggle");
+      const pill = el("editor-scope-pill");
+      if (pill) pill.textContent = "scope: " + (scope || "-");
+      const d = (scope && ctx.draftsByScope[scope]) || { key: "", text: "", expires: "", uiToggle: false };
+      if (kEl) kEl.value = d.key;
+      if (tEl) tEl.value = d.text;
+      if (eEl) eEl.value = d.expires;
+      if (gEl) gEl.checked = Boolean(d.uiToggle);
+    }
+
+    function setDraftForScope(scope, draft) {
+      if (!scope) return;
+      ctx.draftsByScope[scope] = {
+        key: (draft && draft.key) || "",
+        text: (draft && draft.text) || "",
+        expires: (draft && draft.expires) || "",
+        uiToggle: Boolean(draft && draft.uiToggle),
+      };
+      if (ctx.scope === scope) restoreDraftInputsForScope(scope);
+      renderNav();
+    }
+
+    function showFeedback(message, isError) {
+      ctx.feedback = message ? { message, isError: Boolean(isError) } : null;
+      const fb = el("feedback-banner");
+      if (!fb) return;
+      if (!message) {
+        fb.className = "banner banner-ok hidden";
+        fb.textContent = "";
+      } else {
+        fb.className = isError ? "banner banner-danger" : "banner banner-ok";
+        fb.textContent = message;
+      }
+    }
+
+    function renderErrorState(err) {
+      ctx.error = err;
+      ctx.state = null;
+      ctx.effective = null;
+      const stale = el("stale-banner");
+      if (stale) {
+        stale.className = "banner banner-danger";
+        stale.textContent = "加载失败：" + (err && err.message ? err.message : "未获取到有效账本或快照") + "（绝不回退演示假数据）。";
+      }
+      const area = el("content-area");
+      if (area) {
+        area.innerHTML = '<div class="empty-box" data-state="error"><strong>无法加载规则库</strong><br>' + esc(err && err.message) + "</div>";
+      }
+    }
+
+    function renderNav() {
+      const nav = el("side-nav");
+      if (!nav || !ctx.state) return;
+      const st = ctx.state;
+      const parts = [];
+      const hasDraft = (sc) => Boolean(ctx.draftsByScope[sc] && (ctx.draftsByScope[sc].key || ctx.draftsByScope[sc].text));
+
+      parts.push('<div class="nav-section"><h3>全局</h3>');
+      parts.push(
+        '<button type="button" class="nav-item' + (ctx.scope === "global" ? " active" : "") + '" data-scope="global">' +
+          '全局规则' + (hasDraft("global") ? '<span class="draft-dot" title="有未提交草稿"></span>' : "") +
+        "</button>"
+      );
+      parts.push("</div>");
+
+      parts.push('<div class="nav-section"><h3>项目与对话</h3>');
+      for (const p of st.projects || []) {
+        const pScope = "p:" + p.id;
+        parts.push(
+          '<button type="button" class="nav-item' + (ctx.scope === pScope ? " active" : "") + '" data-scope="' + esc(pScope) + '">' +
+            esc(p.name) + (hasDraft(pScope) ? '<span class="draft-dot" title="有未提交草稿"></span>' : "") +
+          "</button>"
+        );
+        for (const c of (st.chats || []).filter((x) => x.project === p.id)) {
+          const cScope = "c:" + c.id + ":" + c.epoch;
+          parts.push(
+            '<button type="button" class="nav-item nav-child' + (ctx.scope === cScope ? " active" : "") + '" data-scope="' + esc(cScope) + '">' +
+              esc(c.name) + " (e" + esc(c.epoch) + ")" + (hasDraft(cScope) ? '<span class="draft-dot" title="有未提交草稿"></span>' : "") +
+            "</button>"
+          );
+        }
+      }
+      parts.push("</div>");
+      nav.innerHTML = parts.join("");
+    }
+
+    function renderRuleCard(r, statusLabel) {
+      const badges = [
+        '<span class="badge">' + esc(r.scope) + "</span>",
+        '<span class="badge">v' + esc(r.version) + "</span>",
+        '<span class="badge">来源: ' + esc(r.source_type || "unknown") + "</span>",
+      ];
+      if (r.locked) badges.push('<span class="badge badge-lock">锁定全局</span>');
+      if (r.pending_activation) badges.push('<span class="badge badge-info">未到生效起点</span>');
+      else if (r.expired) badges.push('<span class="badge badge-danger">已过期</span>');
+      else badges.push('<span class="badge badge-ok">' + esc(statusLabel) + "</span>");
+      if (r.until != null) badges.push('<span class="badge">临时至 ' + esc(r.expires_at_iso || formatMs(r.until)) + "</span>");
+
+      const editBtn = ctx.editable
+        ? '<button type="button" class="btn-sm" data-action="edit-rule" data-rule-id="' + esc(r.id) + '" data-rule-key="' + esc(r.key) + '" data-rule-scope="' + esc(r.scope) + '">提出逐字修改</button>'
+        : "";
+      if (r.ui_control === "toggle") badges.push('<span class="badge badge-info">基础快捷开关</span>');
+      const isPaused = r.status === "paused" || (!r.enabled && !r.pending_activation && !r.expired);
+      const nextStatus = isPaused ? "active" : "paused";
+      const toggleBtn = (ctx.editable && r.ui_control === "toggle")
+        ? '<button type="button" class="switch-btn ' + (isPaused ? "is-off" : "is-on") + '" data-action="toggle-rule" data-rule-id="' + esc(r.id) + '" data-target-status="' + nextStatus + '"><span class="switch-dot"></span>' + (isPaused ? "已关闭 · 点击开启" : "已开启 · 点击关闭") + "</button>"
+        : "";
+      const detailBtn = typeof adapter.getRuleDetail === "function"
+        ? '<button type="button" class="btn-sm" data-action="inspect-rule" data-rule-id="' + esc(r.id) + '">历史与回滚</button>'
+        : "";
+
+      return (
+        '<article class="rule-card" data-rule-id="' + esc(r.id) + '">' +
+          '<div class="rule-head"><span class="rule-key">' + esc(r.key) + '</span><div class="badges">' + badges.join("") + "</div></div>" +
+          '<p class="rule-text">' + esc(r.text) + "</p>" +
+          '<div class="rule-meta">' +
+            "<span>ID: " + esc(r.id) + "</span>" +
+            (r.effective_at != null ? "<span>生效起点: " + esc(r.effective_at_iso || formatMs(r.effective_at)) + "</span>" : "<span>期限: 长期有效</span>") +
+            (r.until != null ? "<span>失效时刻: " + esc(r.expires_at_iso || formatMs(r.until)) + "</span>" : "") +
+          "</div>" +
+          (toggleBtn || editBtn || detailBtn ? '<div class="card-actions">' + toggleBtn + editBtn + detailBtn + "</div>" : "") +
+        "</article>"
+      );
+    }
+
+    function getToggleRulesForScope(st, scope, q) {
+      const all = (st && st.rules) || [];
+      const allowedScopes = new Set([scope]);
+      if (scope && scope.startsWith("c:")) {
+        allowedScopes.add("global");
+        const cid = scope.split(":")[1] || "";
+        const chat = (st.chats || []).find((c) => c.id === cid);
+        if (chat && chat.project) allowedScopes.add("p:" + chat.project);
+      }
+      return all.filter((r) => {
+        if (r.ui_control !== "toggle") return false;
+        if (!allowedScopes.has(r.scope)) return false;
+        if (q && !(r.key + " " + r.text + " " + r.source_type).toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
+
+    function renderQuickTogglesSection(st, q) {
+      const toggles = getToggleRulesForScope(st, ctx.scope, q);
+      if (toggles.length === 0) return "";
+      const rows = toggles.map((r) => {
+        const isOn = r.status === "active" && !r.expired;
+        const nextStatus = isOn ? "paused" : "active";
+        const btnAttrs = ctx.editable
+          ? ' data-action="toggle-rule" data-rule-id="' + esc(r.id) + '" data-target-status="' + nextStatus + '"'
+          : ' disabled';
+        return (
+          '<div class="toggle-row" data-toggle-rule-id="' + esc(r.id) + '">' +
+            '<div class="toggle-info">' +
+              '<div class="toggle-title"><span>' + esc(r.key) + '</span><span class="badge">' + esc(r.scope) + '</span><span class="badge ' + (isOn ? "badge-ok" : "badge-danger") + '">' + (isOn ? "已开启" : "已关闭（暂停）") + "</span></div>" +
+              '<div class="toggle-desc">' + esc(r.text) + "</div>" +
+            "</div>" +
+            '<button type="button" class="switch-btn ' + (isOn ? "is-on" : "is-off") + '"' + btnAttrs + '><span class="switch-dot"></span>' + (isOn ? "开 · 点此关闭" : "关 · 点此开启") + "</button>" +
+          "</div>"
+        );
+      });
+      return (
+        '<section class="quick-toggles-box" id="quick-toggles-box">' +
+          '<div class="quick-toggles-head">' +
+            '<strong>基础快捷开关（共 ' + toggles.length + ' 项 · 免重写文本）</strong>' +
+            '<span class="badge badge-info">开关变更仍走 set_rule_status 批准确认</span>' +
+          '</div>' +
+          '<div class="quick-toggles-list">' + rows.join("") + '</div>' +
+        '</section>'
+      );
+    }
+
+    function renderRulesTab() {
+      const st = ctx.state;
+      const q = (ctx.search || "").trim().toLowerCase();
+      const blocks = [];
+      const quickHtml = renderQuickTogglesSection(st, q);
+      if (quickHtml) blocks.push(quickHtml);
+      if (ctx.scope && ctx.scope.startsWith("c:") && ctx.effective) {
+        const effRules = (ctx.effective.rules || []).filter((r) => !q || (r.key + " " + r.text + " " + r.source_type).toLowerCase().includes(q));
+        blocks.push('<div style="margin-bottom:10px;font-size:12.5px;color:var(--ink-2)">当前有效规则（共 ' + effRules.length + " 条 · rev #" + st.rev + "）</div>");
+        if (effRules.length === 0) blocks.push('<div class="empty-box" data-state="empty">该对话当前无生效规则</div>');
+        else for (const r of effRules) blocks.push(renderRuleCard(r, "当前有效"));
+      } else {
+        const scoped = (st.rules || []).filter((r) => r.scope === ctx.scope && (!q || (r.key + " " + r.text + " " + r.source_type).toLowerCase().includes(q)));
+        if (scoped.length === 0) blocks.push('<div class="empty-box" data-state="empty">当前范围暂无规则</div>');
+        else for (const r of scoped) blocks.push(renderRuleCard(r, r.enabled ? "有效" : "未生效"));
+      }
+      return blocks.join("");
+    }
+
+    function renderInboxTab() {
+      const list = ctx.inbox || [];
+      if (list.length === 0) {
+        return '<div class="empty-box" data-state="empty">待决主入口为空：当前没有待核实或待授权的提议。</div>';
+      }
+      const batchBar = ctx.editable && list.length > 0
+        ? '<div class="editor-box" id="inbox-batch-bar" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px"><div><strong>批量审批（共 ' + esc(list.length) + ' 条待决）</strong><div style="font-size:12px;color:var(--ink-3)">生成一个批量挑战码，在离线签批器逐条勾选原文后一次签批生效</div></div><button type="button" class="primary btn-sm" id="btn-batch-challenge" data-action="challenge-proposals-batch">批量获取批准挑战</button></div>'
+        : "";
+      return batchBar + list
+        .map((p) => {
+          const chLabel = p.source_type === "space_proposal" ? "空间提议" : (p.source_type === "chat_proposal" ? "对话提议" : p.source_type);
+          const badges = [
+            '<span class="badge">' + esc(p.target_scope) + "</span>",
+            '<span class="badge badge-info">' + esc(chLabel) + "</span>",
+            '<span class="badge badge-lock">' + esc(p.status) + "（待外部正式授权，未生效）</span>",
+          ];
+          if (p.concurrent_count && p.concurrent_count > 1) {
+            badges.push('<span class="badge badge-danger">同一规则存在 ' + esc(p.concurrent_count) + " 条并发待决</span>");
+          }
+          const bodyHtml = p.redacted
+            ? '<p class="rule-text" style="color:var(--ink-3)">[只读快照模式已脱敏：未核实正文仅在本地授权回读入口可见]</p>'
+            : '<p class="rule-text">' + esc(p.raw_text || "") + "</p>";
+          const withdrawBtn = ctx.editable && p.can_withdraw !== false
+            ? '<div class="card-actions"><button type="button" class="btn-sm" data-action="challenge-proposal" data-proposal-id="' + esc(p.id) + '">获取批准挑战</button><button type="button" class="danger-btn btn-sm" data-action="withdraw-proposal" data-proposal-id="' + esc(p.id) + '">撤回此提议</button></div>'
+            : "";
+          return (
+            '<article class="rule-card" data-proposal-id="' + esc(p.id) + '">' +
+              '<div class="rule-head"><span class="rule-key">' + esc(p.rule_key) + '</span><div class="badges">' + badges.join("") + "</div></div>" +
+              bodyHtml +
+              '<div class="rule-meta"><span>提议 ID: ' + esc(p.id) + "</span><span>基线修订: rev #" + esc(p.base_rev ?? "-") + "</span><span>提交时间: " + esc(p.created_at || "-") + "</span></div>" +
+              withdrawBtn +
+            "</article>"
+          );
+        })
+        .join("");
+    }
+
+    function renderPatrolTab() {
+      const st = ctx.state || { rev: 0 };
+      const cfg = ctx.patrolConfig || { enabled: true, read_only: true };
+      const res = ctx.patrolResult;
+      const counts = (res && res.counts) || { normal: 0, violation: 0, pending_verification: 0, uncovered: 0 };
+      const cadenceInfo = (res && res.cadence) || null;
+      const checkedRev = res ? res.ledger_rev : st.rev;
+      const statusBadge = cfg.enabled !== false
+        ? '<span class="badge badge-ok">通用巡查默认已开启</span>'
+        : '<span class="badge badge-danger">已关闭</span>';
+      const roBadge = '<span class="badge badge-info">只读对照 · 零账本写入</span>';
+      const stalledAlerts = (res && Array.isArray(res.stalled_alerts)) ? res.stalled_alerts : [];
+      const timeoutMin = (res && res.stall_timeout_minutes) || (cfg && cfg.stall_timeout_minutes) || 30;
+      const repeatMin = (res && res.repeat_reminder_minutes) || (cfg && cfg.repeat_reminder_minutes) || 30;
+      const stalledHtml = stalledAlerts.length === 0
+        ? ""
+        : '<div class="banner banner-danger" id="stalled-alerts-box" style="margin:8px 0">' +
+            '<div style="margin-bottom:6px"><strong>停滞无汇报主动告警（' + esc(stalledAlerts.length) + ' 项 · 未回复每 ' + esc(repeatMin) + ' 分钟反复提醒）</strong></div>' +
+            stalledAlerts.map((al) => (
+              '<div class="rule-card" style="margin:6px 0;background:rgba(255,255,255,0.72)" data-stalled-task="' + esc(al.task_id) + '">' +
+                '<div class="rule-head"><span class="rule-key">' + esc(al.title) + '</span><div class="badges"><span class="badge badge-danger">' + (al.alert_type === "no_heartbeat" ? "无心跳（首次观察后 " : "已停滞 ") + esc(al.stalled_minutes) + (al.alert_type === "no_heartbeat" ? " 分钟）" : " 分钟") + '</span><span class="badge badge-lock">第 ' + esc(al.reminder_count) + ' 次提醒</span></div></div>' +
+                '<div class="rule-text" style="margin:4px 0"><strong>卡在哪：</strong>' + esc(al.stuck_at) + '</div>' +
+                '<div class="rule-text" style="margin:4px 0"><strong>试过什么：</strong>' + esc(Array.isArray(al.tried) ? al.tried.join("；") : al.tried) + '</div>' +
+                '<div class="rule-text" style="margin:4px 0"><strong>要拍板什么：</strong>' + esc(al.decision_needed) + '</div>' +
+              '</div>'
+            )).join("") +
+          '</div>';
+      const collectorErrs = (res && Array.isArray(res.collector_errors)) ? res.collector_errors : [];
+      const colErrHtml = collectorErrs.length === 0
+        ? ""
+        : '<div class="banner banner-danger" id="collector-errors-box" style="margin:8px 0">' +
+            '<div style="margin-bottom:4px"><strong>采集器失败告警（' + esc(collectorErrs.length) + ' 项 · 已记入未覆盖，禁止静默）</strong></div>' +
+            collectorErrs.map((ce) => (
+              '<div class="rule-text" style="margin:2px 0">• <strong>' + esc(ce.collector || "collector") + '：</strong>' + esc(ce.error || "未知采集失败") + '</div>'
+            )).join("") +
+          '</div>';
+      const silentNote = (res && res.silent && stalledAlerts.length === 0 && collectorErrs.length === 0)
+        ? '<div class="banner banner-notice" style="margin:8px 0">当前无新增执行事件、无停滞/无心跳告警且无采集失败，已进入<strong>静默模式</strong>。</div>'
+        : "";
+      const items = (res && Array.isArray(res.items)) ? res.items : [];
+      const badgeCls = { normal: "badge-ok", violation: "badge-danger", pending_verification: "badge-lock", uncovered: "badge" };
+      const labelMap = { normal: "正常", violation: "违规", pending_verification: "待核实", uncovered: "未覆盖" };
+      const listHtml = items.length === 0
+        ? '<div class="empty-box" data-state="empty">暂无待展示的巡查结果；可点击下方按钮对照当前指令库（rev #' + esc(checkedRev) + '）执行只读巡查。</div>'
+        : items.map((it) => (
+            '<article class="rule-card" data-patrol-category="' + esc(it.category) + '">' +
+              '<div class="rule-head"><span class="rule-key">' + esc(it.rule_key || "未关联规则键") + '</span><div class="badges"><span class="badge ' + (badgeCls[it.category] || "badge") + '">' + esc(it.category_label || labelMap[it.category] || it.category) + '</span>' + (it.matched_rule_version ? '<span class="badge">v' + esc(it.matched_rule_version) + '</span>' : '') + '</div></div>' +
+              (it.summary ? '<p class="rule-text">' + esc(it.summary) + '</p>' : '') +
+              '<div class="rule-meta"><span>结果说明: ' + esc(it.reason || "-") + '</span>' + (it.matched_scope ? '<span>命中范围: ' + esc(it.matched_scope) + '</span>' : '') + '</div>' +
+            '</article>'
+          )).join("");
+      return (
+        '<section class="editor-box" id="patrol-panel">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+            '<strong>执行巡查（只读对照当前指令库 rev #' + esc(checkedRev) + '）</strong>' +
+            '<div class="badges">' + statusBadge + roBadge + '</div>' +
+          '</div>' +
+          '<div class="patrol-cadence">' +
+            '<span class="badge">执行中：5 分钟</span>' +
+            '<span class="badge">普通活跃：10 分钟</span>' +
+            '<span class="badge">低活跃：15 分钟</span>' +
+            '<span class="badge">无新增：静默</span>' +
+            '<span class="badge badge-lock">停滞告警：超 ' + esc(timeoutMin) + ' 分钟未汇报主动提醒（未回复每 ' + esc(repeatMin) + ' 分钟重复）</span>' +
+            (cadenceInfo ? '<span class="badge badge-info">当前判定：' + esc(cadenceInfo.activity_label) + '</span>' : '') +
+          '</div>' +
+          '<div class="patrol-grid">' +
+            '<div class="patrol-stat is-ok"><div class="kv-k">正常</div><div class="num" id="patrol-cnt-normal">' + esc(counts.normal) + '</div></div>' +
+            '<div class="patrol-stat is-viol"><div class="kv-k">违规</div><div class="num" id="patrol-cnt-violation">' + esc(counts.violation) + '</div></div>' +
+            '<div class="patrol-stat is-pend"><div class="kv-k">待核实</div><div class="num" id="patrol-cnt-pending">' + esc(counts.pending_verification) + '</div></div>' +
+            '<div class="patrol-stat is-uncov"><div class="kv-k">未覆盖</div><div class="num" id="patrol-cnt-uncovered">' + esc(counts.uncovered) + '</div></div>' +
+          '</div>' +
+          colErrHtml +
+          stalledHtml +
+          silentNote +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
+            '<small style="color:var(--ink-3)">仅只读核对执行事件与当前生效规则版本，不修改账本、不触发提议、不越权执行。</small>' +
+            '<button type="button" class="primary btn-sm" data-action="run-patrol">立即只读巡查一次</button>' +
+          '</div>' +
+          listHtml +
+        '</section>'
+      );
+    }
+
+    function renderHistoryTab() {
+      const hist = ((ctx.state && ctx.state.history) || []).slice().reverse();
+      if (hist.length === 0) return '<div class="empty-box" data-state="empty">暂无变更历史</div>';
+      return hist
+        .map((h) => (
+          '<article class="rule-card" data-rev="' + esc(h.rev) + '">' +
+            '<div class="rule-head"><span class="rule-key">rev #' + esc(h.rev) + " · " + esc(h.type) + '</span><div class="badges"><span class="badge">' + esc(h.source_type || h.channel) + '</span><span class="badge">' + esc(formatMs(h.at)) + "</span></div></div>" +
+            '<div class="rule-meta">' +
+              (h.after && h.after.key ? "<span>规则键: " + esc(h.after.key) + "</span>" : "") +
+              (h.after && h.after.scope ? "<span>范围: " + esc(h.after.scope) + "</span>" : "") +
+              (h.after && h.after.version ? "<span>版本: v" + esc(h.after.version) + "</span>" : "") +
+            "</div>" +
+          "</article>"
+        ))
+        .join("");
+    }
+
+    function renderDetailDrawer() {
+      const box = el("detail-drawer");
+      if (!box) return;
+      if (!ctx.detail) {
+        box.className = "detail-box hidden";
+        box.innerHTML = "";
+        return;
+      }
+      const d = ctx.detail;
+      const vers = (d.versions || [])
+        .map((v) => (
+          '<div style="padding:8px 0;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+            "<div><strong>v" + esc(v.version) + "</strong> (rev #" + esc(v.ledger_rev) + " · " + esc(v.change_type) + ") — " + esc(v.snapshot && v.snapshot.raw_text) + "</div>" +
+            (ctx.editable
+              ? '<button type="button" class="btn-sm" data-action="rollback-version" data-rule-id="' + esc(d.rule.id) + '" data-to-version="' + esc(v.version) + '">请求回滚到此版</button>'
+              : "") +
+          "</div>"
+        ))
+        .join("");
+      box.className = "detail-box";
+      box.innerHTML =
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+          "<strong>规则详情与版本历史：" + esc(d.rule.rule_key) + " (" + esc(d.rule.id) + ")</strong>" +
+          '<button type="button" class="btn-sm" data-action="close-detail">关闭</button>' +
+        "</div>" +
+        '<div style="font-size:12.5px;color:var(--ink-2);margin-bottom:8px">来源：' + esc(d.rule.source_type) + " · 范围：" + esc(d.rule.scope) + " · 受影响对话数：" + esc((d.affected_chats || []).length) + "</div>" +
+        vers;
+    }
+
+    function updateTabButtons() {
+      const bar = el("tab-bar");
+      if (bar && typeof bar.querySelectorAll === "function") {
+        for (const btn of bar.querySelectorAll(".tab-btn")) {
+          const t = btn.getAttribute("data-tab");
+          if (btn.classList) btn.classList.toggle("active", t === ctx.tab);
+        }
+      }
+    }
+
+    function render() {
+      if (!ctx.state) return;
+      const st = ctx.state;
+      const modeBadge = el("mode-badge");
+      if (modeBadge) {
+        modeBadge.textContent = ctx.editable
+          ? (ctx.formal_write_enabled ? "演练可写模式（非正式库）" : "0.3 可提议模式（正式写入受保护）")
+          : "只读快照";
+      }
+      if (el("meta-rev")) el("meta-rev").textContent = "ledger_rev: #" + st.rev;
+      if (el("meta-seq")) el("meta-seq").textContent = "export_seq: #" + (st.export_seq ?? "-");
+      if (el("meta-snapshot-at")) el("meta-snapshot-at").textContent = "snapshot_at: " + (st.snapshot_at || "-");
+      if (el("inbox-badge")) el("inbox-badge").textContent = String((ctx.inbox || []).length);
+
+      const editor = el("proposal-editor");
+      if (editor) {
+        editor.className = ctx.editable && ctx.tab === "rules" ? "editor-box" : "editor-box hidden";
+      }
+
+      const stale = el("stale-banner");
+      if (stale) {
+        if (st.possibly_stale) {
+          stale.className = "banner banner-danger";
+          stale.textContent = "警告：快照可能已过期（possibly_stale=true）" + (st.sync_error ? "：" + st.sync_error : "");
+        } else {
+          stale.className = "banner banner-danger hidden";
+          stale.textContent = "";
+        }
+      }
+
+      ctx.boundaryWarning = detectBoundaryCrossed(st, ctx.effective, nowFn());
+      const bEl = el("boundary-banner");
+      if (bEl) {
+        if (ctx.boundaryWarning) {
+          bEl.className = "banner banner-warn";
+          bEl.textContent = ctx.boundaryWarning.message;
+        } else {
+          bEl.className = "banner banner-warn hidden";
+          bEl.textContent = "";
+        }
+      }
+
+      renderNav();
+      updateTabButtons();
+
+      const title = el("scope-title");
+      const sub = el("scope-subtitle");
+      if (ctx.scope === "global") {
+        if (title) title.textContent = "全局规则";
+        if (sub) sub.textContent = "作用域：global";
+      } else if (ctx.scope && ctx.scope.startsWith("p:")) {
+        const proj = (st.projects || []).find((p) => p.id === ctx.scope.slice(2));
+        if (title) title.textContent = (proj ? proj.name : ctx.scope) + " · 项目规则";
+        if (sub) sub.textContent = "作用域：" + ctx.scope;
+      } else if (ctx.scope && ctx.scope.startsWith("c:")) {
+        const cid = ctx.scope.split(":")[1];
+        const chat = (st.chats || []).find((c) => c.id === cid);
+        if (title) title.textContent = (chat ? chat.name : cid) + " · 对话有效规则";
+        if (sub) sub.textContent = "作用域：" + ctx.scope + (ctx.effective ? " · stamp: " + ctx.effective.stamp : "");
+      }
+
+      const mp = el("manage-panel");
+      if (mp && mp.classList) {
+        if (ctx.tab === "manage") mp.classList.remove("hidden");
+        else mp.classList.add("hidden");
+      }
+      const apPill = el("approver-status-pill");
+      if (apPill) {
+        apPill.textContent = ctx.approver && ctx.approver.configured
+          ? "外部签发公钥: 已绑定 (" + ctx.approver.key_id + ")"
+          : "外部签发公钥: 未配置（正式写入锁定）";
+      }
+      const bindBox = el("approver-bind-box");
+      if (bindBox && bindBox.classList) {
+        if (ctx.approver && ctx.approver.configured) bindBox.classList.add("hidden");
+        else bindBox.classList.remove("hidden");
+      }
+      const area = el("content-area");
+      if (area) {
+        if (ctx.tab === "inbox") area.innerHTML = renderInboxTab();
+        else if (ctx.tab === "history") area.innerHTML = renderHistoryTab();
+        else if (ctx.tab === "patrol") area.innerHTML = renderPatrolTab();
+        else if (ctx.tab === "manage") area.innerHTML = "";
+        else area.innerHTML = renderRulesTab();
+      }
+      renderDetailDrawer();
+    }
+
+    async function loadAtomic(preferredScope) {
+      const probe = await adapter.readBundle(null);
+      const targetScope = pickValidScope(probe.state, preferredScope);
+      if (targetScope.startsWith("c:")) {
+        const cid = targetScope.split(":")[1];
+        const full = await adapter.readBundle(cid);
+        return { ...full, scope: pickValidScope(full.state, targetScope) };
+      }
+      return { ...probe, scope: targetScope };
+    }
+
+    async function refresh() {
+      saveCurrentDraftFromInputs();
+      const myToken = ++reqToken;
+      try {
+        const res = await loadAtomic(ctx.scope);
+        if (myToken !== reqToken) return { ok: true, stale_ignored: true };
+        ctx.error = null;
+        ctx.state = res.state;
+        ctx.effective = res.effective;
+        ctx.inbox = res.pending_inbox || [];
+        ctx.editable = Boolean(res.editable);
+        if (res.patrol_config) ctx.patrolConfig = res.patrol_config;
+        ctx.db_purpose = res.db_purpose || "standard";
+        ctx.formal_write_enabled = Boolean(res.formal_write_enabled);
+        ctx.approver = res.approver || { configured: false, key_id: null };
+        ctx.scope = res.scope;
+        restoreDraftInputsForScope(ctx.scope);
+        render();
+        return { ok: true, scope: ctx.scope, rev: ctx.state.rev, inboxCount: ctx.inbox.length };
+      } catch (err) {
+        if (myToken !== reqToken) return { ok: false, stale_ignored: true };
+        renderErrorState(err);
+        return { ok: false, error: err };
+      }
+    }
+
+    async function selectScope(scope) {
+      if (!ctx.state) return;
+      saveCurrentDraftFromInputs();
+      const myToken = ++reqToken;
+      const targetScope = pickValidScope(ctx.state, scope);
+      try {
+        const res = await loadAtomic(targetScope);
+        if (myToken !== reqToken) return;
+        ctx.state = res.state;
+        ctx.effective = res.effective;
+        ctx.inbox = res.pending_inbox || [];
+        ctx.scope = res.scope;
+        ctx.detail = null;
+        restoreDraftInputsForScope(ctx.scope);
+        render();
+      } catch (err) {
+        if (myToken !== reqToken) return;
+        renderErrorState(err);
+      }
+    }
+
+    let tabAnimToken = 0;
+    function selectTab(tab) {
+      saveCurrentDraftFromInputs();
+      const prevTab = ctx.tab;
+      if (tab === prevTab) {
+        render();
+        return;
+      }
+      const outEl = prevTab === "manage" ? el("manage-panel") : el("content-area");
+      const canAnimate = Boolean(
+        typeof root.requestAnimationFrame === "function" &&
+        typeof setTimeout === "function" &&
+        outEl &&
+        outEl.classList &&
+        !outEl.classList.contains("hidden")
+      );
+      if (canAnimate) {
+        const myAnim = ++tabAnimToken;
+        outEl.classList.add("fade-out");
+        setTimeout(() => {
+          if (myAnim !== tabAnimToken) return;
+          outEl.classList.remove("fade-out");
+          ctx.tab = tab;
+          render();
+        }, 160);
+        return;
+      }
+      ctx.tab = tab;
+      render();
+    }
+
+    async function submitProposal(overridePayload) {
+      if (!ctx.editable || typeof adapter.propose !== "function") {
+        showFeedback("当前处于只读模式，无法提交提议。", true);
+        return { ok: false, code: "NO_AUTH" };
+      }
+      saveCurrentDraftFromInputs();
+      const draft = ctx.draftsByScope[ctx.scope] || { key: "", text: "", expires: "" };
+      const payload = overridePayload || {
+        scope: ctx.scope,
+        rule_key: draft.key.trim(),
+        raw_text: draft.text,
+        params: draft.uiToggle ? { ui_control: "toggle" } : {},
+        expires_at: draft.expires.trim() || null,
+        is_temp: Boolean(draft.expires.trim()),
+        source_type: "space_proposal",
+        base_rev: ctx.state ? ctx.state.rev : undefined,
+      };
+      try {
+        const created = await adapter.propose(payload);
+        delete ctx.draftsByScope[payload.scope || ctx.scope];
+        restoreDraftInputsForScope(ctx.scope);
+        showFeedback("提议 " + created.id + " 已写入唯一规则库并完成回读核验（状态：" + created.status + "，待外部正式授权，尚未生效）。", false);
+        await refresh();
+        return { ok: true, proposal: created };
+      } catch (err) {
+        showFeedback("提交提议失败 [" + (err.code || "ERROR") + "]：" + err.message, true);
+        return { ok: false, error: err };
+      }
+    }
+
+    async function withdrawProposal(proposalId, reason) {
+      if (!ctx.editable || typeof adapter.withdraw !== "function") return { ok: false, code: "NO_AUTH" };
+      try {
+        const res = await adapter.withdraw(proposalId, reason || "用户在主入口撤回");
+        showFeedback("提议 " + res.id + " 已撤回并经唯一规则库回读确认（status=withdrawn）。", false);
+        await refresh();
+        return { ok: true, proposal: res };
+      } catch (err) {
+        showFeedback("撤回失败 [" + (err.code || "ERROR") + "]：" + err.message, true);
+        return { ok: false, error: err };
+      }
+    }
+
+    async function inspectRule(ruleId) {
+      if (typeof adapter.getRuleDetail !== "function") return;
+      try {
+        ctx.detail = await adapter.getRuleDetail(ruleId);
+        renderDetailDrawer();
+      } catch (err) {
+        showFeedback("加载规则详情失败：" + err.message, true);
+      }
+    }
+
+    async function requestRollback(ruleId, toVersion, approvalReceipt) {
+      if (!ctx.editable || typeof adapter.rollback !== "function") return { ok: false, code: "NO_AUTH" };
+      const body = {
+        rule_id: ruleId,
+        to_version: Number(toVersion),
+        base_rev: ctx.state ? ctx.state.rev : 0,
+        request_id: "ui_rb_" + Date.now(),
+        confirm: true,
+      };
+      if (approvalReceipt) body.approval_receipt = approvalReceipt;
+      try {
+        const res = await adapter.rollback(body);
+        showFeedback("已通过外部批准凭证正式回滚恢复旧版（新修订 rev #" + res.rev + "），已完成回读。", false);
+        showApprovalChallenge(null, null);
+        ctx.detail = null;
+        await refresh();
+        return { ok: true, result: res };
+      } catch (err) {
+        if (err && err.approval_challenge) {
+          showApprovalChallenge(err.approval_challenge, { type: "rollback_rule", body });
+          ctx.tab = "manage";
+          render();
+        }
+        showFeedback("回滚未执行 [" + (err.code || "ERROR") + "]：" + err.message, true);
+        return { ok: false, error: err };
+      }
+    }
+
+    async function requestToggleRule(ruleId, targetStatus, approvalReceipt) {
+      if (!ctx.editable) return { ok: false, code: "NO_AUTH" };
+      const target = targetStatus === "active" ? "active" : "paused";
+      const fn = target === "paused" ? adapter.pauseRule : adapter.restoreRule;
+      if (typeof fn !== "function") return { ok: false, code: "NO_AUTH" };
+      const body = {
+        rule_id: ruleId,
+        target_status: target,
+        base_rev: ctx.state ? ctx.state.rev : 0,
+      };
+      if (approvalReceipt) body.approval_receipt = approvalReceipt;
+      const found = ((ctx.state && ctx.state.rules) || []).find((r) => r.id === ruleId);
+      const label = found ? "「" + found.key + "」" : ruleId;
+      const actionWord = target === "active" ? "开启" : "关闭（暂停）";
+      try {
+        const res = await fn(body);
+        showFeedback("基础开关 " + label + " 已正式切换为" + actionWord + "（rev #" + res.rev + "），已完成回读。", false);
+        showApprovalChallenge(null, null);
+        if (el("receipt-input")) el("receipt-input").value = "";
+        await refresh();
+        return { ok: true, result: res };
+      } catch (err) {
+        if (err && err.approval_challenge) {
+          showApprovalChallenge(err.approval_challenge, { type: "set_rule_status", body });
+          ctx.tab = "manage";
+          render();
+          showFeedback("已生成基础开关 " + label + " 切换为" + actionWord + "的批准挑战（set_rule_status），请用离线签批器签发凭证后点击执行。", false);
+        } else {
+          showFeedback("开关切换未执行 [" + (err.code || "ERROR") + "]：" + err.message, true);
+        }
+        return { ok: false, error: err };
+      }
+    }
+
+    function showApprovalChallenge(challenge, pendingAction) {
+      ctx.pendingChallenge = challenge || null;
+      ctx.pendingAction = pendingAction || null;
+      const cp = el("challenge-preview");
+      if (cp) cp.value = challenge ? JSON.stringify(challenge, null, 2) : "";
+    }
+
+    async function createProjectDirect(payload) {
+      if (!ctx.editable || typeof adapter.createProject !== "function") return { ok: false, code: "NO_AUTH" };
+      const body = payload || {
+        project_id: el("mg-proj-id") ? el("mg-proj-id").value.trim() : "",
+        name: el("mg-proj-name") ? el("mg-proj-name").value.trim() : "",
+        description: "",
+        base_rev: ctx.state ? ctx.state.rev : 0,
+      };
+      try {
+        const res = await adapter.createProject(body);
+        showFeedback("项目 " + res.id + " 已通过外部批准凭证正式创建（rev #" + res.rev + "）。", false);
+        showApprovalChallenge(null, null);
+        await refresh();
+        return { ok: true, result: res };
+      } catch (err) {
+        if (err && err.approval_challenge) {
+          showApprovalChallenge(err.approval_challenge, { type: "create_project", body });
+          ctx.tab = "manage";
+          render();
+        }
+        showFeedback("新建项目未执行 [" + (err.code || "ERROR") + "]：" + err.message, true);
+        return { ok: false, error: err };
+      }
+    }
+
+    async function bindChatDirect(payload) {
+      if (!ctx.editable || typeof adapter.bindChat !== "function") return { ok: false, code: "NO_AUTH" };
+      const projVal = el("mg-chat-proj") ? el("mg-chat-proj").value.trim() : "";
+      const body = payload || {
+        chat_id: el("mg-chat-id") ? el("mg-chat-id").value.trim() : "",
+        name: el("mg-chat-name") ? (el("mg-chat-name").value.trim() || null) : null,
+        project_id: projVal || null,
+        unassign: !projVal,
+        base_rev: ctx.state ? ctx.state.rev : 0,
+      };
+      try {
+        const res = await adapter.bindChat(body);
+        showFeedback("对话 " + res.id + " 归属已通过外部批准凭证正式更新（rev #" + res.rev + "）。", false);
+        showApprovalChallenge(null, null);
+        await refresh();
+        return { ok: true, result: res };
+      } catch (err) {
+        if (err && err.approval_challenge) {
+          showApprovalChallenge(err.approval_challenge, { type: "bind_chat", body });
+          ctx.tab = "manage";
+          render();
+        }
+        showFeedback("对话归属更新未执行 [" + (err.code || "ERROR") + "]：" + err.message, true);
+        return { ok: false, error: err };
+      }
+    }
+
+    async function prepareProposalChallenge(proposalId) {
+      if (!ctx.editable || typeof adapter.getChallenge !== "function") return { ok: false, code: "NO_AUTH" };
+      try {
+        const ch = await adapter.getChallenge({
+          operation: "apply_proposal",
+          proposal_id: proposalId,
+          base_rev: ctx.state ? ctx.state.rev : 0,
+        });
+        showApprovalChallenge(ch, {
+          type: "apply_proposal",
+          body: { proposal_id: proposalId, preview_hash: ch.preview_hash, base_rev: ch.base_rev },
+        });
+        ctx.tab = "manage";
+        render();
+        showFeedback("已生成提议 " + proposalId + " 的规范批准挑战，请在可信外部入口签发 Ed25519 凭证后粘贴执行。", false);
+        return { ok: true, challenge: ch };
+      } catch (err) {
+        showFeedback("生成批准挑战失败 [" + (err.code || "ERROR") + "]：" + err.message, true);
+        return { ok: false, error: err };
+      }
+    }
+
+    async function prepareBatchProposalChallenge(proposalIds) {
+      if (!ctx.editable || typeof adapter.getChallenge !== "function") return { ok: false, code: "NO_AUTH" };
+      const pids = Array.isArray(proposalIds) && proposalIds.length
+        ? proposalIds
+        : (ctx.inbox || []).map((p) => p.id).filter(Boolean);
+      if (pids.length === 0) {
+        showFeedback("当前没有待决提议可生成批量挑战码。", true);
+        return { ok: false, code: "EMPTY" };
+      }
+      try {
+        const ch = await adapter.getChallenge({
+          operation: "apply_proposals_batch",
+          proposal_ids: pids,
+          base_rev: ctx.state ? ctx.state.rev : 0,
+        });
+        showApprovalChallenge(ch, {
+          type: "apply_proposals_batch",
+          body: {
+            base_rev: ch.base_rev,
+            items: (ch.target_payload && ch.target_payload.items || []).map((it) => ({
+              proposal_id: it.proposal_id,
+              preview_hash: it.preview_hash,
+            })),
+          },
+        });
+        ctx.tab = "manage";
+        render();
+        showFeedback("已生成批量批准挑战（共 " + pids.length + " 条，rev #" + ch.base_rev + "），请复制到离线签批器逐条勾选后签发单一凭证。", false);
+        return { ok: true, challenge: ch };
+      } catch (err) {
+        showFeedback("获取批量批准挑战失败 [" + (err.code || "ERROR") + "]：" + err.message, true);
+        return { ok: false, error: err };
+      }
+    }
+
+    async function executeWithReceipt(receiptObj) {
+      if (!ctx.pendingAction) {
+        showFeedback("当前没有待执行的批准操作，请先在「待决主入口」或「空间直管」发起操作以生成 Challenge。", true);
+        return { ok: false, code: "NO_PENDING_ACTION" };
+      }
+      let rcpt = receiptObj;
+      if (!rcpt) {
+        const raw = el("receipt-input") ? el("receipt-input").value.trim() : "";
+        if (!raw) {
+          showFeedback("请先粘贴外部可信入口签发的批准凭证 JSON。", true);
+          return { ok: false, code: "AUTH_REQUIRED" };
+        }
+        try { rcpt = JSON.parse(raw); } catch (e) {
+          showFeedback("批准凭证 JSON 格式无效：" + e.message, true);
+          return { ok: false, code: "BAD_JSON" };
+        }
+      }
+      const act = ctx.pendingAction;
+      const body = Object.assign({}, act.body, { approval_receipt: rcpt });
+      if (act.type === "create_project") return createProjectDirect(body);
+      if (act.type === "bind_chat") return bindChatDirect(body);
+      if (act.type === "apply_proposals_batch") {
+        try {
+          const fn = typeof adapter.applyProposalsBatch === "function" ? adapter.applyProposalsBatch : null;
+          if (!fn) throw { code: "NO_AUTH", message: "当前模式不支持批量应用。" };
+          const res = await fn(body);
+          showFeedback("批量提议已通过单一 Ed25519 批准凭证原子生效（共 " + res.applied_count + " 条，rev #" + res.rev + "），已完成回读。", false);
+          showApprovalChallenge(null, null);
+          if (el("receipt-input")) el("receipt-input").value = "";
+          await refresh();
+          return { ok: true, result: res };
+        } catch (err) {
+          showFeedback("批量凭证核验执行失败 [" + (err.code || "ERROR") + "]：" + err.message, true);
+          return { ok: false, error: err };
+        }
+      }
+      if (act.type === "apply_proposal") {
+        try {
+          const res = await adapter.applyProposal(body);
+          showFeedback("提议已通过 Ed25519 外部批准凭证正式生效（rev #" + res.rev + "），已完成回读。", false);
+          showApprovalChallenge(null, null);
+          if (el("receipt-input")) el("receipt-input").value = "";
+          await refresh();
+          return { ok: true, result: res };
+        } catch (err) {
+          showFeedback("凭证核验执行失败 [" + (err.code || "ERROR") + "]：" + err.message, true);
+          return { ok: false, error: err };
+        }
+      }
+      if (act.type === "rollback_rule") {
+        return requestRollback(act.body.rule_id, act.body.to_version, rcpt);
+      }
+      if (act.type === "set_rule_status") {
+        return requestToggleRule(act.body.rule_id, act.body.target_status, rcpt);
+      }
+      return { ok: false, code: "UNSUPPORTED_ACTION" };
+    }
+
+    async function bindApproverDirect(payload) {
+      if (!ctx.editable || typeof adapter.bindApproverPubkey !== "function") return { ok: false, code: "NO_AUTH" };
+      const body = payload || {
+        key_id: el("bind-key-id") ? el("bind-key-id").value.trim() : "",
+        pubkey: el("bind-pubkey") ? el("bind-pubkey").value.trim() : "",
+      };
+      try {
+        const res = await adapter.bindApproverPubkey(body);
+        showFeedback("外部可信公钥 " + res.key_id + " 已首次绑定并锁定，已通过回读校验。", false);
+        await refresh();
+        return { ok: true, result: res };
+      } catch (err) {
+        showFeedback("绑定公钥失败 [" + (err.code || "ERROR") + "]：" + err.message, true);
+        return { ok: false, error: err };
+      }
+    }
+
+    async function runPatrolDirect(payload) {
+      if (typeof adapter.runPatrol !== "function") {
+        showFeedback("当前只读快照模式未连接本地服务，无法实时运行巡查。", true);
+        return { ok: false, code: "READ_ONLY" };
+      }
+      const body = payload || {
+        events: [],
+        activity_level: "auto",
+        has_active_tasks: false,
+      };
+      try {
+        const res = await adapter.runPatrol(body);
+        ctx.patrolResult = res;
+        ctx.tab = "patrol";
+        render();
+        const stalledCount = Array.isArray(res.stalled_alerts) ? res.stalled_alerts.length : 0;
+        if (stalledCount > 0) {
+          showFeedback("发现 " + stalledCount + " 个停滞无汇报任务，已打破静默并生成主动告警（含卡在哪/试过什么/要拍板什么）。", true);
+        } else if (res.silent) {
+          showFeedback("只读巡查完成（rev #" + res.ledger_rev + "）：无新增事件且无停滞任务，已保持静默。", false);
+        } else {
+          const c = res.counts || {};
+          showFeedback("只读巡查完成（rev #" + res.ledger_rev + "）：正常 " + (c.normal || 0) + " / 违规 " + (c.violation || 0) + " / 待核实 " + (c.pending_verification || 0) + " / 未覆盖 " + (c.uncovered || 0) + "。", false);
+        }
+        return { ok: true, result: res };
+      } catch (err) {
+        showFeedback("执行巡查失败 [" + (err.code || "ERROR") + "]：" + err.message, true);
+        return { ok: false, error: err };
+      }
+    }
+
+    async function createBackupDirect() {
+      if (!ctx.editable || typeof adapter.createBackup !== "function") return { ok: false, code: "NO_AUTH" };
+      try {
+        const res = await adapter.createBackup();
+        showFeedback("已创建一致性备份：" + res.backup_path + "（用途：" + res.db_purpose + "，rev #" + res.ledger_rev + "）。", false);
+        return { ok: true, result: res };
+      } catch (err) {
+        showFeedback("创建备份失败 [" + (err.code || "ERROR") + "]：" + err.message, true);
+        return { ok: false, error: err };
+      }
+    }
+
+    // Wire all interactive DOM events cleanly
+    const drawerBtn = el("btn-drawer");
+    if (drawerBtn && typeof drawerBtn.addEventListener === "function") {
+      drawerBtn.addEventListener("click", () => {
+        const sw = el("side-wrap");
+        if (sw && sw.classList) sw.classList.toggle("open");
+      });
+    }
+    if (el("btn-refresh") && typeof el("btn-refresh").addEventListener === "function") {
+      el("btn-refresh").addEventListener("click", () => { refresh(); });
+    }
+    if (el("side-nav") && typeof el("side-nav").addEventListener === "function") {
+      el("side-nav").addEventListener("click", (ev) => {
+        const sc = ev && ev.target && ev.target.getAttribute && ev.target.getAttribute("data-scope");
+        if (sc) {
+          selectScope(sc);
+          const sw = el("side-wrap");
+          if (sw && sw.classList) sw.classList.remove("open");
+        }
+      });
+    }
+    if (el("tab-bar") && typeof el("tab-bar").addEventListener === "function") {
+      el("tab-bar").addEventListener("click", (ev) => {
+        const t = ev && ev.target;
+        const btn = t && (t.getAttribute && t.getAttribute("data-tab") ? t : (t.closest ? t.closest("[data-tab]") : null));
+        const tab = btn && btn.getAttribute("data-tab");
+        if (tab) selectTab(tab);
+      });
+    }
+    if (el("search-input") && typeof el("search-input").addEventListener === "function") {
+      el("search-input").addEventListener("input", (ev) => {
+        ctx.search = (ev && ev.target ? ev.target.value : "") || "";
+        render();
+      });
+    }
+    if (el("draft-ui-toggle") && typeof el("draft-ui-toggle").addEventListener === "function") {
+      el("draft-ui-toggle").addEventListener("change", () => { saveCurrentDraftFromInputs(); renderNav(); });
+    }
+    for (const id of ["draft-key", "draft-text", "draft-expires"]) {
+      const inp = el(id);
+      if (inp && typeof inp.addEventListener === "function") {
+        inp.addEventListener("input", () => { saveCurrentDraftFromInputs(); renderNav(); });
+      }
+    }
+    if (el("btn-clear-draft") && typeof el("btn-clear-draft").addEventListener === "function") {
+      el("btn-clear-draft").addEventListener("click", () => {
+        delete ctx.draftsByScope[ctx.scope];
+        restoreDraftInputsForScope(ctx.scope);
+        renderNav();
+      });
+    }
+    if (el("btn-submit-proposal") && typeof el("btn-submit-proposal").addEventListener === "function") {
+      el("btn-submit-proposal").addEventListener("click", () => { submitProposal(); });
+    }
+    if (el("content-area") && typeof el("content-area").addEventListener === "function") {
+      el("content-area").addEventListener("click", (ev) => {
+        const rawT = ev && ev.target;
+        const t = rawT && (rawT.getAttribute && rawT.getAttribute("data-action") ? rawT : (rawT.closest ? rawT.closest("[data-action]") : null));
+        const action = t && t.getAttribute && t.getAttribute("data-action");
+        if (action === "edit-rule") {
+          const rk = t.getAttribute("data-rule-key");
+          const rsc = t.getAttribute("data-rule-scope");
+          const found = (ctx.state && ctx.state.rules || []).find((r) => r.id === t.getAttribute("data-rule-id"));
+          if (rsc && rsc !== ctx.scope) {
+            setDraftForScope(rsc, { key: rk, text: found ? found.text : "", expires: "" });
+            selectScope(rsc);
+          } else {
+            setDraftForScope(ctx.scope, { key: rk, text: found ? found.text : "", expires: "" });
+          }
+        } else if (action === "inspect-rule") {
+          inspectRule(t.getAttribute("data-rule-id"));
+        } else if (action === "challenge-proposals-batch") {
+          prepareBatchProposalChallenge();
+        } else if (action === "challenge-proposal") {
+          prepareProposalChallenge(t.getAttribute("data-proposal-id"));
+        } else if (action === "withdraw-proposal") {
+          withdrawProposal(t.getAttribute("data-proposal-id"));
+        } else if (action === "toggle-rule") {
+          requestToggleRule(t.getAttribute("data-rule-id"), t.getAttribute("data-target-status"));
+        } else if (action === "run-patrol") {
+          runPatrolDirect();
+        }
+      });
+    }
+    if (el("detail-drawer") && typeof el("detail-drawer").addEventListener === "function") {
+      el("detail-drawer").addEventListener("click", (ev) => {
+        const t = ev && ev.target;
+        const action = t && t.getAttribute && t.getAttribute("data-action");
+        if (action === "close-detail") {
+          ctx.detail = null;
+          renderDetailDrawer();
+        } else if (action === "rollback-version") {
+          requestRollback(t.getAttribute("data-rule-id"), t.getAttribute("data-to-version"));
+        }
+      });
+    }
+
+    if (el("btn-mg-create-project") && typeof el("btn-mg-create-project").addEventListener === "function") {
+      el("btn-mg-create-project").addEventListener("click", () => { createProjectDirect(); });
+    }
+    if (el("btn-mg-bind-chat") && typeof el("btn-mg-bind-chat").addEventListener === "function") {
+      el("btn-mg-bind-chat").addEventListener("click", () => { bindChatDirect(); });
+    }
+    if (el("btn-execute-receipt") && typeof el("btn-execute-receipt").addEventListener === "function") {
+      el("btn-execute-receipt").addEventListener("click", () => { executeWithReceipt(); });
+    }
+    if (el("btn-bind-pubkey") && typeof el("btn-bind-pubkey").addEventListener === "function") {
+      el("btn-bind-pubkey").addEventListener("click", () => { bindApproverDirect(); });
+    }
+    if (el("btn-backup-create") && typeof el("btn-backup-create").addEventListener === "function") {
+      el("btn-backup-create").addEventListener("click", () => { createBackupDirect(); });
+    }
+    if (el("btn-copy-challenge") && typeof el("btn-copy-challenge").addEventListener === "function") {
+      el("btn-copy-challenge").addEventListener("click", async () => {
+        const cp = el("challenge-preview");
+        const txt = cp ? cp.value.trim() : "";
+        if (!txt) return showFeedback("当前暂无可复制的 Challenge。", true);
+        try {
+          if (root.navigator && root.navigator.clipboard) await root.navigator.clipboard.writeText(txt);
+          showFeedback("已复制 Challenge JSON，请粘贴到独立设备的离线签批器进行核对与签发。", false);
+        } catch (_) {
+          showFeedback("请手动全选复制 Challenge 文本框中的 JSON。", false);
+        }
+      });
+    }
+
+    return {
+      refresh,
+      selectScope,
+      selectTab,
+      setDraftForScope,
+      submitProposal,
+      withdrawProposal,
+      inspectRule,
+      requestRollback,
+      requestToggleRule,
+      createProjectDirect,
+      bindChatDirect,
+      prepareProposalChallenge,
+      executeWithReceipt,
+      bindApproverDirect,
+      createBackupDirect,
+      runPatrolDirect,
+      getContext: () => ({ ...ctx, draftsByScope: { ...ctx.draftsByScope } }),
+    };
+  }
+
+  root.MuseLatchEditableUI = {
+    createEditableController,
+    pickValidScope,
+    detectBoundaryCrossed,
+  };
+
+  if (typeof root.document !== "undefined" && root.MUSELATCH_AUTO_BOOT !== false) {
+    const boot = () => {
+      let adapter = root.MUSELATCH_CUSTOM_ADAPTER || null;
+      if (!adapter && typeof root.createNeroEditableAdapter === "function" && root.location && String(root.location.protocol || "").startsWith("http")) {
+        adapter = root.createNeroEditableAdapter("");
+      } else if (!adapter && typeof root.createNeroReadOnlyAdapter === "function") {
+        const loader = typeof root.MUSELATCH_LOAD_SNAPSHOT === "function"
+          ? root.MUSELATCH_LOAD_SNAPSHOT
+          : async () => root.MUSELATCH_SNAPSHOT || null;
+        adapter = root.createNeroReadOnlyAdapter(loader);
+      }
+      if (adapter) {
+        const ctrl = createEditableController({ document: root.document, adapter });
+        root.MuseLatchAppInstance = ctrl;
+        ctrl.refresh();
+      }
+    };
+    if (root.document.readyState === "loading" && typeof root.document.addEventListener === "function") {
+      root.document.addEventListener("DOMContentLoaded", boot);
+    } else {
+      boot();
+    }
+  }
+})(globalThis);
+</script>
+</body>
+</html>

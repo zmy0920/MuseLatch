@@ -1,0 +1,1659 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MuseLatch 0.3 离线演示样例 · 指令库（Nero 可编辑正式候选版）</title>
+<style>
+:root{
+  --bg:#f2f3f5;
+  --glass:rgba(255,255,255,.74);
+  --glass-strong:rgba(255,255,255,.88);
+  --glass-subtle:rgba(244,245,247,.66);
+  --glass-inset:rgba(255,255,255,.9);
+  --border:rgba(20,22,25,.09);
+  --border-hover:rgba(20,22,25,.18);
+  --ink:#141517;
+  --ink-2:#45484d;
+  --ink-3:#6b6f76;
+  --accent:#18191c;
+  --accent-hover:#313338;
+  --danger:#9e3223;
+  --danger-bg:rgba(253,242,240,.92);
+  --danger-border:rgba(204,116,104,.42);
+  --warn:#7a5200;
+  --warn-bg:rgba(251,247,235,.92);
+  --warn-border:rgba(202,168,88,.44);
+  --ok-bg:rgba(236,246,239,.9);
+  --ok-ink:#1e5631;
+  --ok-border:rgba(92,160,114,.38);
+  --info-bg:rgba(235,243,255,.9);
+  --info-ink:#1d4e89;
+  --info-border:rgba(100,145,210,.38);
+  --shadow-sm:0 1px 0 var(--glass-inset) inset,0 2px 10px rgba(15,18,24,.04);
+  --shadow-md:0 1px 0 var(--glass-inset) inset,0 10px 28px rgba(15,18,24,.08);
+  --blur:blur(16px) saturate(140%);
+  --radius-sm:9px;
+  --radius-md:13px;
+  --radius-lg:17px;
+  --t-fast:180ms;
+  --ease:cubic-bezier(.22,.61,.36,1);
+}
+*{box-sizing:border-box}
+html,body{
+  margin:0;padding:0;min-height:100%;
+  background:
+    radial-gradient(900px 520px at 12% -8%,rgba(255,255,255,.92),transparent 62%),
+    radial-gradient(760px 460px at 92% 4%,rgba(226,229,235,.68),transparent 60%),
+    var(--bg);
+  background-attachment:fixed;
+  color:var(--ink);
+  font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+button,input,textarea,select{
+  font:inherit;color:inherit;
+  background:var(--glass-strong);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  max-width:100%;
+}
+button{
+  cursor:pointer;padding:7px 12px;font-weight:500;
+  transition:transform var(--t-fast) var(--ease),background var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease);
+}
+button:hover:not(:disabled){
+  background:rgba(255,255,255,.96);border-color:var(--border-hover);
+  box-shadow:0 4px 12px rgba(15,18,24,.06);transform:translateY(-1px);
+}
+button:disabled{opacity:.48;cursor:not-allowed}
+.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.primary:hover:not(:disabled){background:var(--accent-hover);color:#fff}
+.danger-btn{color:var(--danger);border-color:var(--danger-border);background:var(--danger-bg)}
+.btn-sm{font-size:12.5px;padding:5px 10px}
+input,textarea,select{padding:8px 11px;width:100%}
+textarea{min-height:92px;resize:vertical}
+header{
+  position:sticky;top:0;z-index:25;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding:11px 20px;
+  background:rgba(255,255,255,.78);
+  backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
+  border-bottom:1px solid var(--border);
+  box-shadow:0 1px 0 rgba(255,255,255,.75) inset,0 4px 18px rgba(15,18,24,.03);
+}
+.brand-wrap{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.logo{
+  display:grid;place-items:center;width:26px;height:26px;border-radius:8px;
+  background:var(--ink);color:#fff;font-weight:700;font-size:14px;flex-shrink:0;
+}
+.brand-title{font-size:14.5px;font-weight:600}
+.mode-pill{
+  display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;
+  background:var(--info-bg);border:1px solid var(--info-border);color:var(--info-ink);
+  font-size:12px;font-weight:600;
+}
+.header-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.meta-pill{
+  display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;
+  background:var(--glass-subtle);border:1px solid var(--border);
+  font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums;
+}
+.drawer-toggle{display:none}
+.banner{
+  max-width:1180px;margin:12px auto 0;padding:10px 15px;border-radius:var(--radius-md);
+  backdrop-filter:var(--blur);font-size:13px;box-shadow:var(--shadow-sm);
+}
+.banner-notice{background:var(--glass);border:1px solid var(--border);color:var(--ink-2)}
+.banner-warn{background:var(--warn-bg);border:1px solid var(--warn-border);color:var(--warn);font-weight:500}
+.banner-danger{background:var(--danger-bg);border:1px solid var(--danger-border);color:var(--danger);font-weight:500}
+.banner-ok{background:var(--ok-bg);border:1px solid var(--ok-border);color:var(--ok-ink);font-weight:500}
+.hidden{display:none!important}
+main{
+  display:grid;grid-template-columns:264px minmax(0,1fr);gap:22px;
+  max-width:1180px;margin:0 auto;padding:16px 20px 64px;align-items:start;
+}
+#side-wrap{
+  position:sticky;top:68px;background:var(--glass);backdrop-filter:var(--blur);
+  border:1px solid var(--border);border-radius:var(--radius-lg);padding:15px 12px;box-shadow:var(--shadow-sm);
+}
+.nav-section{margin-bottom:14px}
+.nav-section h3{margin:0 0 6px;padding:0 8px;font-size:11.5px;letter-spacing:.6px;color:var(--ink-3);text-transform:uppercase}
+.nav-item{
+  display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;
+  padding:8px 10px;margin:2px 0;background:transparent;border:1px solid transparent;border-radius:var(--radius-sm);
+  color:var(--ink-2);font-size:13px;
+}
+.nav-item:hover{background:var(--glass-strong);color:var(--ink)}
+.nav-item.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+.nav-child{padding-left:20px;font-size:12.5px}
+.draft-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--warn);margin-left:6px}
+.panel{
+  background:var(--glass);backdrop-filter:var(--blur);
+  border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;box-shadow:var(--shadow-sm);
+}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab-btn.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+.inbox-count{
+  display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;
+  padding:0 5px;margin-left:5px;border-radius:999px;font-size:11px;
+  background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-border);
+}
+.rule-card{
+  background:var(--glass-strong);border:1px solid var(--border);border-radius:var(--radius-md);
+  padding:14px 16px;margin-bottom:10px;transition:transform var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease);
+}
+.rule-card:hover{transform:translateY(-1px);box-shadow:var(--shadow-md)}
+.rule-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.rule-key{font-weight:600;font-size:14px}
+.badges{display:flex;gap:6px;flex-wrap:wrap}
+.badge{
+  display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;
+  font-size:11.5px;background:var(--glass-subtle);border:1px solid var(--border);color:var(--ink-2);
+}
+.badge-lock{background:var(--warn-bg);border-color:var(--warn-border);color:var(--warn)}
+.badge-info{background:var(--info-bg);border-color:var(--info-border);color:var(--info-ink)}
+.badge-danger{background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger)}
+.badge-ok{background:var(--ok-bg);border-color:var(--ok-border);color:var(--ok-ink)}
+.rule-text{margin:0;white-space:pre-wrap;word-break:break-word;color:var(--ink)}
+.rule-meta{margin-top:8px;font-size:12px;color:var(--ink-3);display:flex;gap:12px;flex-wrap:wrap}
+.card-actions{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+.editor-box{
+  background:var(--glass-strong);border:1px solid var(--border);border-radius:var(--radius-md);
+  padding:15px;margin-bottom:16px;box-shadow:var(--shadow-sm);
+}
+.field{margin-bottom:10px}
+.field label{display:block;font-size:12.5px;color:var(--ink-2);margin-bottom:4px;font-weight:500}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.empty-box{
+  padding:26px 16px;text-align:center;color:var(--ink-3);
+  background:var(--glass-subtle);border:1px dashed var(--border-hover);border-radius:var(--radius-md);
+}
+.detail-box{
+  margin-top:12px;padding:14px;border-radius:var(--radius-md);
+  background:var(--glass-subtle);border:1px solid var(--border);
+}
+@media (max-width:820px){
+  header{padding:10px 14px}
+  .drawer-toggle{display:inline-flex}
+  main{grid-template-columns:1fr;padding:12px 14px 56px;gap:14px}
+  #side-wrap{position:static;display:none}
+  #side-wrap.open{display:block}
+  .field-row{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand-wrap">
+    <button type="button" class="drawer-toggle btn-sm" id="btn-drawer">范围菜单</button>
+    <span class="logo">M</span>
+    <span class="brand-title">MuseLatch 0.3 · 指令库</span>
+    <span class="mode-pill" id="mode-badge">加载中…</span>
+  </div>
+  <div class="header-meta">
+    <span class="meta-pill" id="meta-rev">ledger_rev: -</span>
+    <span class="meta-pill" id="meta-seq">export_seq: -</span>
+    <span class="meta-pill" id="meta-snapshot-at">snapshot_at: -</span>
+    <button type="button" class="btn-sm" id="btn-refresh">刷新回读</button>
+  </div>
+</header>
+
+<div class="banner banner-notice" id="status-notice">唯一规则库架构：空间与对话均可提交逐字修改提议；正式授权未开启前所有修改保持待核状态，不冒充生效。</div>
+<div class="banner banner-ok hidden" id="feedback-banner"></div>
+<div class="banner banner-danger hidden" id="stale-banner"></div>
+<div class="banner banner-warn hidden" id="boundary-banner"></div>
+
+<main>
+  <aside id="side-wrap">
+    <nav id="side-nav" aria-label="项目与对话范围导航"></nav>
+  </aside>
+  <section class="panel" id="main-panel">
+    <div class="toolbar">
+      <div>
+        <h2 id="scope-title" style="margin:0;font-size:17px">加载中…</h2>
+        <div id="scope-subtitle" style="font-size:12.5px;color:var(--ink-3)"></div>
+      </div>
+      <div class="tabs" id="tab-bar">
+        <button type="button" class="tab-btn active" data-tab="rules">有效规则</button>
+        <button type="button" class="tab-btn" data-tab="inbox" id="tab-inbox-btn">待决主入口<span class="inbox-count" id="inbox-badge">0</span></button>
+        <button type="button" class="tab-btn" data-tab="history">变更历史</button>
+        <button type="button" class="tab-btn" data-tab="manage" id="tab-manage-btn">空间直管</button>
+      </div>
+    </div>
+
+    <div class="editor-box hidden" id="proposal-editor">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px">
+        <strong id="editor-heading">向唯一规则库提交逐字修改提议（空间入口）</strong>
+        <span class="badge badge-info" id="editor-scope-pill">scope: -</span>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="draft-key">规则键（例如：书单长度）</label>
+          <input type="text" id="draft-key" placeholder="输入要修改或新增的规则键">
+        </div>
+        <div class="field">
+          <label for="draft-expires">可选：临时失效时间（带时区 ISO-8601，留空为长期）</label>
+          <input type="text" id="draft-expires" placeholder="如 2031-05-01T20:00:00+08:00">
+        </div>
+      </div>
+      <div class="field">
+        <label for="draft-text">逐字原文（原样保存，程序绝不改写）</label>
+        <textarea id="draft-text" placeholder="请输入希望生效的完整逐字指令原文…"></textarea>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <small style="color:var(--ink-3)">草稿按当前范围独立暂存，切换项目/对话不会串草稿；提交后经唯一规则库回读确认并进入「待决主入口」。</small>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="btn-sm" id="btn-clear-draft">清空当前草稿</button>
+          <button type="button" class="primary btn-sm" id="btn-submit-proposal">提交逐字提议并回读</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-bottom:12px">
+      <input type="search" id="search-input" placeholder="按规则键、原文或来源筛选">
+    </div>
+    <div id="content-area"></div>
+    <div id="detail-drawer" class="detail-box hidden"></div>
+    <div id="manage-panel" class="editor-box hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px">
+        <strong>空间直管（项目 / 对话 / 外部批准凭证 · 免命令行）</strong>
+        <span class="badge badge-info" id="approver-status-pill">外部签发公钥: 未配置</span>
+      </div>
+      <div id="approver-bind-box" class="detail-box" style="margin-bottom:12px">
+        <div style="margin-bottom:6px"><strong>首次图形配置：绑定独立设备 Ed25519 公钥（免命令行，仅绑定一次即锁定）</strong></div>
+        <div class="field-row">
+          <div class="field">
+            <label for="bind-key-id">外部设备密钥 ID（从离线签批器复制）</label>
+            <input type="text" id="bind-key-id" placeholder="例如：example-device-ed25519-01">
+          </div>
+          <div class="field">
+            <label for="bind-pubkey">Ed25519 公钥（严禁填私钥）</label>
+            <input type="text" id="bind-pubkey" placeholder="粘贴独立设备离线签批器生成的公钥">
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <small style="color:var(--ink-3)">请先在独立手机/电脑打开 <code>offline_approver/MuseLatch-Offline-Approver.html</code> 生成密钥并复制公钥。</small>
+          <button type="button" class="primary btn-sm" id="btn-bind-pubkey">首次绑定并锁定公钥</button>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="mg-proj-id">新建项目 ID（如 work2）</label>
+          <input type="text" id="mg-proj-id" placeholder="字母/数字/下划线">
+        </div>
+        <div class="field">
+          <label for="mg-proj-name">项目名称（如 季度复盘）</label>
+          <input type="text" id="mg-proj-name" placeholder="输入项目显示名称">
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;margin-bottom:14px">
+        <button type="button" class="primary btn-sm" id="btn-mg-create-project">提交新建项目</button>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="mg-chat-id">对话 ID（如 chat_new）</label>
+          <input type="text" id="mg-chat-id" placeholder="新建或已有对话 ID">
+        </div>
+        <div class="field">
+          <label for="mg-chat-name">对话名称（新建必填）</label>
+          <input type="text" id="mg-chat-name" placeholder="输入对话显示名称">
+        </div>
+        <div class="field">
+          <label for="mg-chat-proj">归属项目 ID（留空则解绑）</label>
+          <input type="text" id="mg-chat-proj" placeholder="目标项目 ID">
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;margin-bottom:14px">
+        <button type="button" class="primary btn-sm" id="btn-mg-bind-chat">提交对话归属</button>
+      </div>
+      <div id="receipt-box" class="detail-box" style="margin-top:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px">
+          <strong>外部可信批准凭证（Ed25519 Receipt · 无模拟授权）</strong>
+          <small style="color:var(--ink-3)">正式写入需由可信入口对下方 Challenge 签名后粘贴执行</small>
+        </div>
+        <div class="field">
+          <label for="challenge-preview">当前待签核挑战（Canonical Approval Challenge）</label>
+          <textarea id="challenge-preview" readonly placeholder="点击任一正式操作或「获取批准挑战」后自动生成…"></textarea>
+        </div>
+        <div class="field">
+          <label for="receipt-input">粘贴外部可信入口签发的批准凭证 JSON</label>
+          <textarea id="receipt-input" placeholder='{"format":"muselatch-approval-receipt/v1","receipt_id":"...","signature":"..."}'></textarea>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn-sm" id="btn-copy-challenge">一键复制 Challenge</button>
+            <button type="button" class="btn-sm" id="btn-backup-create">图形一键创建备份</button>
+          </div>
+          <button type="button" class="primary btn-sm" id="btn-execute-receipt">核验凭证并正式执行</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* MuseLatch 0.3.0-rc1 — Read-only & Editable adapters for Nero UI.
+ *
+ * 1. createNeroReadOnlyAdapter(loadSnapshotFn):
+ *    - 100% backward compatible with 0.2.x tests (read / effective / preview / propose / save).
+ *    - Adds readBundle(chatId) to derive state + effective from ONE single snapshot load,
+ *      eliminating cross-version mixed display (rev/seq mismatch).
+ *
+ * 2. createNeroEditableAdapter(apiBaseUrl, fetchImpl):
+ *    - Connects nero_app.html to local muselatch_web.py (127.0.0.1) or compatible bridge.
+ *    - Supports atomic single-version readBundle(), getRuleDetail(), propose() (verbatim +
+ *      SQLite readback), withdraw(), and rollback() (honoring formal write lock).
+ */
+(function (root, factory) {
+  const exported = factory();
+  if (typeof module !== "undefined" && module.exports) {
+    // Keep default export as createNeroReadOnlyAdapter for full 0.2.x compatibility
+    module.exports = exported.createNeroReadOnlyAdapter;
+    module.exports.createNeroReadOnlyAdapter = exported.createNeroReadOnlyAdapter;
+    module.exports.createNeroEditableAdapter = exported.createNeroEditableAdapter;
+  } else {
+    root.createNeroReadOnlyAdapter = exported.createNeroReadOnlyAdapter;
+    root.createNeroEditableAdapter = exported.createNeroEditableAdapter;
+    root.MuseLatchNeroAdapter = exported;
+  }
+})(globalThis, function () {
+  "use strict";
+
+  const READ_ONLY_NOTICE = "只读展示快照，仅用于空间展示，不可作为执行授权依据。";
+
+  function makeError(code, message, details) {
+    const err = new Error(message);
+    err.code = code;
+    if (details) err.details = details;
+    return err;
+  }
+
+  function readOnlyError() {
+    return makeError(
+      "NO_AUTH",
+      "当前空间处于只读快照模式，界面按钮不可冒充写入授权；请通过主 Muse 提交提议并经可信授权后同步。"
+    );
+  }
+
+  function mapRuleToNero(r, snapshotAtMs) {
+    const effectiveAtMs = r.effective_at_ms ?? r.effective_at ?? null;
+    const untilMs = r.until ?? r.expires_at_ms ?? null;
+    const isFuture = effectiveAtMs !== null && snapshotAtMs !== null && effectiveAtMs > snapshotAtMs;
+    const isExpired = untilMs !== null && snapshotAtMs !== null && untilMs <= snapshotAtMs;
+    const baseEnabled = typeof r.enabled === "boolean" ? r.enabled : r.status === "active";
+    return {
+      id: r.id,
+      scope: r.scope,
+      key: r.key ?? r.rule_key,
+      name: r.name ?? r.key ?? r.rule_key,
+      text: r.text ?? r.raw_text,
+      effective_at: effectiveAtMs,
+      effective_at_iso: r.effective_at_iso ?? (typeof r.effective_at === "string" ? r.effective_at : null),
+      until: untilMs,
+      expires_at_iso: r.expires_at ?? null,
+      locked: Boolean(r.locked),
+      enabled: Boolean(baseEnabled && !isFuture && !isExpired),
+      pending_activation: Boolean(isFuture),
+      expired: Boolean(isExpired),
+      version: r.version,
+      is_temp: Boolean(r.is_temp ?? (untilMs !== null)),
+      source_type: r.source_type ?? "unknown",
+      status: r.status ?? (baseEnabled ? "active" : "paused"),
+      updated_at: r.updated_at ?? null,
+    };
+  }
+
+  function redactProposalSummary(p) {
+    return {
+      id: p.id,
+      target_scope: p.target_scope,
+      rule_key: p.rule_key,
+      is_temp: Boolean(p.is_temp),
+      locked: Boolean(p.locked),
+      source_type: p.source_type,
+      status: p.status,
+      conflict_flags: Array.isArray(p.conflict_flags) ? p.conflict_flags.slice() : [],
+      created_at: p.created_at || null,
+      redacted: true,
+    };
+  }
+
+  function buildStateFromSnap(snap) {
+    if (!snap || !snap.nero_state) {
+      throw makeError("SNAPSHOT_MISSING", "空间快照缺失或格式不兼容（缺少 nero_state）。");
+    }
+    const snapMs = snap.snapshot_at_ms ?? snap.generated_at_ms ?? null;
+    const state = JSON.parse(JSON.stringify(snap.nero_state));
+    // Enrich nero_state rules with source_type / ISO timestamps from snap.rules when available
+    const metaById = {};
+    for (const sr of snap.rules || []) metaById[sr.id] = sr;
+    state.rules = (state.rules || []).map((r) => {
+      const extra = metaById[r.id] || {};
+      return mapRuleToNero(
+        {
+          ...extra,
+          ...r,
+          source_type: extra.source_type ?? r.source_type,
+          effective_at_iso: extra.effective_at ?? null,
+          expires_at: extra.expires_at ?? null,
+        },
+        snapMs
+      );
+    });
+    state.snapshot_at = snap.snapshot_at ?? snap.generated_at ?? state.snapshot_at ?? null;
+    state.snapshot_at_ms = snapMs;
+    state.export_seq = snap.export_seq ?? state.export_seq ?? null;
+    state.content_digest = snap.content_digest ?? null;
+    state.possibly_stale = Boolean(snap.sync_meta && snap.sync_meta.possibly_stale);
+    state.sync_error = (snap.sync_meta && snap.sync_meta.last_error) || null;
+    state.pending_proposals = Array.isArray(snap.pending_proposals)
+      ? snap.pending_proposals.map(redactProposalSummary)
+      : [];
+    state.conflicts = Array.isArray(snap.conflicts) ? snap.conflicts.slice() : [];
+    state.read_only = true;
+    state.read_only_notice = snap.read_only_notice || READ_ONLY_NOTICE;
+    return state;
+  }
+
+  function buildEffectiveFromSnap(snap, chatId, expectedStamp) {
+    if (!snap || !snap.effective_by_chat) {
+      throw makeError("SNAPSHOT_MISSING", "空间快照缺失或未包含 effective_by_chat。");
+    }
+    const eff = snap.effective_by_chat[chatId];
+    if (!eff) {
+      throw makeError("NOT_FOUND", "快照中未找到该对话的有效规则记录：" + chatId);
+    }
+    if (expectedStamp !== undefined && expectedStamp !== null && expectedStamp !== eff.stamp) {
+      throw makeError(
+        "RELOAD",
+        "预期执行凭据 stamp 与当前快照不一致，请重新读取最新快照（只读界面数据不可作为执行授权）。"
+      );
+    }
+    const snapMs = snap.snapshot_at_ms ?? snap.generated_at_ms ?? null;
+    const mappedRules = (eff.rules || [])
+      .map((r) => mapRuleToNero(r, snapMs))
+      .filter((r) => !r.pending_activation && !r.expired && r.enabled);
+    return {
+      rev: eff.ledger_rev,
+      export_seq: snap.export_seq ?? null,
+      project: eff.project_id,
+      epoch: eff.epoch,
+      rules: mappedRules,
+      shadowed: eff.shadowed || [],
+      stamp: eff.stamp,
+      next_expiry_ms: eff.next_expiry_ms ?? null,
+      next_transition_ms: eff.next_transition_ms ?? null,
+      snapshot_at: snap.snapshot_at ?? snap.generated_at ?? eff.resolved_at ?? null,
+      snapshot_at_ms: snapMs,
+      possibly_stale: Boolean(snap.sync_meta && snap.sync_meta.possibly_stale),
+      read_only: true,
+      read_only_notice: snap.read_only_notice || READ_ONLY_NOTICE,
+    };
+  }
+
+  function createNeroReadOnlyAdapter(loadSnapshotFn) {
+    return Object.freeze({
+      mode: "readonly_snapshot",
+      async read() {
+        const snap = await loadSnapshotFn();
+        return buildStateFromSnap(snap);
+      },
+
+      async effective(chatId, expectedStamp) {
+        const snap = await loadSnapshotFn();
+        return buildEffectiveFromSnap(snap, chatId, expectedStamp);
+      },
+
+      async readBundle(chatId) {
+        // Single snapshot load guarantees state & effective share identical (rev, export_seq)
+        const snap = await loadSnapshotFn();
+        const state = buildStateFromSnap(snap);
+        let effective = null;
+        if (chatId && snap.effective_by_chat && snap.effective_by_chat[chatId]) {
+          effective = buildEffectiveFromSnap(snap, chatId);
+        }
+        return { state, effective, pending_inbox: state.pending_proposals, editable: false };
+      },
+
+      async preview() { throw readOnlyError(); },
+      async propose() { throw readOnlyError(); },
+      async withdraw() { throw readOnlyError(); },
+      async save() { throw readOnlyError(); },
+    });
+  }
+
+  function createNeroEditableAdapter(apiBaseUrl, fetchImpl) {
+    const base = String(apiBaseUrl || "").replace(/\/+$/, "");
+    const doFetch = fetchImpl || globalThis.fetch;
+
+    async function callApi(path, options) {
+      const resp = await doFetch(base + path, options);
+      const body = await resp.json();
+      if (!body || !body.ok) {
+        const errInfo = (body && body.error) || {};
+        const err = makeError(errInfo.code || "API_ERROR", errInfo.message || "请求失败", errInfo.details);
+        if (body && body.approval_challenge) err.approval_challenge = body.approval_challenge;
+        throw err;
+      }
+      return body.data;
+    }
+
+    return Object.freeze({
+      mode: "editable_local_bridge",
+      async readBundle(chatId) {
+        const data = await callApi("/api/bundle", { method: "GET" });
+        const state = buildStateFromSnap(data);
+        state.read_only = false;
+        state.db_purpose = data.db_purpose;
+        state.formal_write_enabled = Boolean(data.formal_write_enabled);
+        let effective = null;
+        if (chatId && data.effective_by_chat && data.effective_by_chat[chatId]) {
+          effective = buildEffectiveFromSnap(data, chatId);
+        }
+        return {
+          state,
+          effective,
+          pending_inbox: data.pending_inbox || [],
+          editable: true,
+          db_purpose: data.db_purpose,
+          approver: data.approver || { configured: false, key_id: null, auth_mode: "formal_locked_no_pubkey" },
+          formal_write_enabled: Boolean(data.formal_write_enabled),
+        };
+      },
+
+      async getRuleDetail(ruleId) {
+        return callApi("/api/rule/" + encodeURIComponent(ruleId), { method: "GET" });
+      },
+
+      async propose(payload) {
+        return callApi("/api/propose", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload || {}),
+        });
+      },
+
+      async withdraw(proposalId, reason) {
+        return callApi("/api/withdraw", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ proposal_id: proposalId, reason: reason || "" }),
+        });
+      },
+
+      async rollback(payload) {
+        return callApi("/api/rollback", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload || {}),
+        });
+      },
+
+      async createProject(payload) {
+        return callApi("/api/project/create", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload || {}),
+        });
+      },
+
+      async bindChat(payload) {
+        return callApi("/api/chat/bind", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload || {}),
+        });
+      },
+
+      async applyProposal(payload) {
+        return callApi("/api/apply", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload || {}),
+        });
+      },
+
+      async pauseRule(payload) {
+        return callApi("/api/pause", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload || {}),
+        });
+      },
+
+      async restoreRule(payload) {
+        return callApi("/api/restore", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload || {}),
+        });
+      },
+
+      async getChallenge(payload) {
+        return callApi("/api/challenge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload || {}),
+        });
+      },
+
+      async bindApproverPubkey(payload) {
+        return callApi("/api/approver/bind", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload || {}),
+        });
+      },
+
+      async createBackup() {
+        return callApi("/api/backup/create", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        });
+      },
+
+      async verifyBackup(backupPath) {
+        return callApi("/api/backup/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ backup_path: backupPath }),
+        });
+      },
+    });
+  }
+
+  return { createNeroReadOnlyAdapter, createNeroEditableAdapter };
+});
+
+</script>
+
+<script>
+// === MuseLatch 0.3.0-rc3 离线单文件演示引擎（纯内存虚构数据，零本机文件写入）===
+window.MUSELATCH_OFFLINE_DEMO = true;
+(function () {
+  const SEED = {"snap": {"protocol_version": "muselatch-sync/0.3.0", "read_only": true, "read_only_notice": "只读展示快照，仅用于空间展示，不可作为执行授权依据。", "schema_version": 5, "ledger_rev": 11, "export_seq": 1, "snapshot_at": "2026-12-21T05:58:07+08:00", "snapshot_at_ms": 1797803887806, "projects": [{"id": "books", "name": "书单整理", "status": "active"}, {"id": "trip", "name": "周末出行", "status": "active"}], "chats": [{"id": "a", "name": "书单主对话", "project_id": "books", "epoch": 1}, {"id": "b", "name": "出行讨论", "project_id": "trip", "epoch": 1}, {"id": "c", "name": "杂项草稿", "project_id": null, "epoch": 1}], "rules": [{"id": "r_000006", "name": "禁止越权外部发送", "scope": "global", "rule_key": "安全边界", "key": "安全边界", "raw_text": "任何演示流程都不得调用真实发帖、评论、账号操作或其他生产动作，只允许返回结构化草稿。", "text": "任何演示流程都不得调用真实发帖、评论、账号操作或其他生产动作，只允许返回结构化草稿。", "is_temp": false, "locked": true, "source_type": "system_seed", "version": 1, "status": "active", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "until": null, "enabled": true, "pending_activation": false, "updated_at": "2026-12-21T05:58:07+08:00"}, {"id": "r_000007", "name": "全局默认语气", "scope": "global", "rule_key": "回复语气", "key": "回复语气", "raw_text": "回复保持简明直接，先给结论再列要点，不堆砌客套话。", "text": "回复保持简明直接，先给结论再列要点，不堆砌客套话。", "is_temp": false, "locked": false, "source_type": "system_seed", "version": 1, "status": "active", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "until": null, "enabled": true, "pending_activation": false, "updated_at": "2026-12-21T05:58:07+08:00"}, {"id": "r_000008", "name": "书单条目模板", "scope": "p:books", "rule_key": "书单格式", "key": "书单格式", "raw_text": "每本书输出书名、作者、一句话推荐语和适合阅读的场景，不超过 60 字，并标出页数。", "text": "每本书输出书名、作者、一句话推荐语和适合阅读的场景，不超过 60 字，并标出页数。", "is_temp": false, "locked": false, "source_type": "system_seed", "version": 2, "status": "active", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "until": null, "enabled": true, "pending_activation": false, "updated_at": "2026-12-21T05:58:07+08:00"}, {"id": "r_000009", "name": "出行预算上限", "scope": "p:trip", "rule_key": "行程预算", "key": "行程预算", "raw_text": "周末出行方案默认按人均 500 元以内规划，优先公共交通。", "text": "周末出行方案默认按人均 500 元以内规划，优先公共交通。", "is_temp": false, "locked": false, "source_type": "system_seed", "version": 1, "status": "active", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "until": null, "enabled": true, "pending_activation": false, "updated_at": "2026-12-21T05:58:07+08:00"}, {"id": "r_000010", "name": "当前对话分组方式", "scope": "c:a:1", "rule_key": "书单分组", "key": "书单分组", "raw_text": "本次对话按「虚构类 / 非虚构类」两组整理，每组最多 3 本。", "text": "本次对话按「虚构类 / 非虚构类」两组整理，每组最多 3 本。", "is_temp": false, "locked": false, "source_type": "system_seed", "version": 1, "status": "active", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "until": null, "enabled": true, "pending_activation": false, "updated_at": "2026-12-21T05:58:07+08:00"}], "effective_by_chat": {"a": {"chat_id": "a", "project_id": "books", "epoch": 1, "ledger_rev": 11, "resolved_at": "2026-12-21T05:58:07+08:00", "next_expiry_ms": null, "next_transition_ms": null, "stamp": "ml2:a:r11:e1:tr0:528da80b521e", "rules": [{"id": "r_000006", "name": "禁止越权外部发送", "scope": "global", "rule_key": "安全边界", "key": "安全边界", "raw_text": "任何演示流程都不得调用真实发帖、评论、账号操作或其他生产动作，只允许返回结构化草稿。", "text": "任何演示流程都不得调用真实发帖、评论、账号操作或其他生产动作，只允许返回结构化草稿。", "is_temp": false, "locked": true, "source_type": "system_seed", "version": 1, "status": "active", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "until": null, "enabled": true, "pending_activation": false, "updated_at": "2026-12-21T05:58:07+08:00"}, {"id": "r_000007", "name": "全局默认语气", "scope": "global", "rule_key": "回复语气", "key": "回复语气", "raw_text": "回复保持简明直接，先给结论再列要点，不堆砌客套话。", "text": "回复保持简明直接，先给结论再列要点，不堆砌客套话。", "is_temp": false, "locked": false, "source_type": "system_seed", "version": 1, "status": "active", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "until": null, "enabled": true, "pending_activation": false, "updated_at": "2026-12-21T05:58:07+08:00"}, {"id": "r_000008", "name": "书单条目模板", "scope": "p:books", "rule_key": "书单格式", "key": "书单格式", "raw_text": "每本书输出书名、作者、一句话推荐语和适合阅读的场景，不超过 60 字，并标出页数。", "text": "每本书输出书名、作者、一句话推荐语和适合阅读的场景，不超过 60 字，并标出页数。", "is_temp": false, "locked": false, "source_type": "system_seed", "version": 2, "status": "active", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "until": null, "enabled": true, "pending_activation": false, "updated_at": "2026-12-21T05:58:07+08:00"}, {"id": "r_000010", "name": "当前对话分组方式", "scope": "c:a:1", "rule_key": "书单分组", "key": "书单分组", "raw_text": "本次对话按「虚构类 / 非虚构类」两组整理，每组最多 3 本。", "text": "本次对话按「虚构类 / 非虚构类」两组整理，每组最多 3 本。", "is_temp": false, "locked": false, "source_type": "system_seed", "version": 1, "status": "active", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "until": null, "enabled": true, "pending_activation": false, "updated_at": "2026-12-21T05:58:07+08:00"}], "shadowed": []}, "b": {"chat_id": "b", "project_id": "trip", "epoch": 1, "ledger_rev": 11, "resolved_at": "2026-12-21T05:58:07+08:00", "next_expiry_ms": null, "next_transition_ms": null, "stamp": "ml2:b:r11:e1:tr0:d3ed37026d9d", "rules": [{"id": "r_000006", "name": "禁止越权外部发送", "scope": "global", "rule_key": "安全边界", "key": "安全边界", "raw_text": "任何演示流程都不得调用真实发帖、评论、账号操作或其他生产动作，只允许返回结构化草稿。", "text": "任何演示流程都不得调用真实发帖、评论、账号操作或其他生产动作，只允许返回结构化草稿。", "is_temp": false, "locked": true, "source_type": "system_seed", "version": 1, "status": "active", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "until": null, "enabled": true, "pending_activation": false, "updated_at": "2026-12-21T05:58:07+08:00"}, {"id": "r_000007", "name": "全局默认语气", "scope": "global", "rule_key": "回复语气", "key": "回复语气", "raw_text": "回复保持简明直接，先给结论再列要点，不堆砌客套话。", "text": "回复保持简明直接，先给结论再列要点，不堆砌客套话。", "is_temp": false, "locked": false, "source_type": "system_seed", "version": 1, "status": "active", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "until": null, "enabled": true, "pending_activation": false, "updated_at": "2026-12-21T05:58:07+08:00"}, {"id": "r_000009", "name": "出行预算上限", "scope": "p:trip", "rule_key": "行程预算", "key": "行程预算", "raw_text": "周末出行方案默认按人均 500 元以内规划，优先公共交通。", "text": "周末出行方案默认按人均 500 元以内规划，优先公共交通。", "is_temp": false, "locked": false, "source_type": "system_seed", "version": 1, "status": "active", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "until": null, "enabled": true, "pending_activation": false, "updated_at": "2026-12-21T05:58:07+08:00"}], "shadowed": []}, "c": {"chat_id": "c", "project_id": null, "epoch": 1, "ledger_rev": 11, "resolved_at": "2026-12-21T05:58:07+08:00", "next_expiry_ms": null, "next_transition_ms": null, "stamp": "ml2:c:r11:e1:tr0:1bc5d798a4e9", "rules": [{"id": "r_000006", "name": "禁止越权外部发送", "scope": "global", "rule_key": "安全边界", "key": "安全边界", "raw_text": "任何演示流程都不得调用真实发帖、评论、账号操作或其他生产动作，只允许返回结构化草稿。", "text": "任何演示流程都不得调用真实发帖、评论、账号操作或其他生产动作，只允许返回结构化草稿。", "is_temp": false, "locked": true, "source_type": "system_seed", "version": 1, "status": "active", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "until": null, "enabled": true, "pending_activation": false, "updated_at": "2026-12-21T05:58:07+08:00"}, {"id": "r_000007", "name": "全局默认语气", "scope": "global", "rule_key": "回复语气", "key": "回复语气", "raw_text": "回复保持简明直接，先给结论再列要点，不堆砌客套话。", "text": "回复保持简明直接，先给结论再列要点，不堆砌客套话。", "is_temp": false, "locked": false, "source_type": "system_seed", "version": 1, "status": "active", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "until": null, "enabled": true, "pending_activation": false, "updated_at": "2026-12-21T05:58:07+08:00"}], "shadowed": []}}, "pending_proposals": [{"id": "prop_e64f194e31", "target_scope": "global", "rule_key": "安全边界", "is_temp": false, "locked": false, "source_type": "space_proposal", "status": "pending", "conflict_flags": [], "created_at": "2026-12-21T05:58:07+08:00", "redacted": true}, {"id": "prop_e23b7c7b2a", "target_scope": "global", "rule_key": "安全边界", "is_temp": false, "locked": false, "source_type": "chat_proposal", "status": "pending", "conflict_flags": [], "created_at": "2026-12-21T05:58:07+08:00", "redacted": true}], "history_status": {"total_revisions": 11, "included_count": 11, "latest_rev": 11, "latest_at": "2026-12-21T05:58:07+08:00"}, "conflicts": [], "sources_summary": {"system_seed": 5}, "nero_state": {"schema": 1, "rev": 11, "export_seq": 1, "snapshot_at": "2026-12-21T05:58:07+08:00", "snapshot_at_ms": 1797803887806, "read_only": true, "read_only_notice": "只读展示快照，仅用于空间展示，不可作为执行授权依据。", "projects": [{"id": "books", "name": "书单整理"}, {"id": "trip", "name": "周末出行"}], "chats": [{"id": "a", "name": "书单主对话", "project": "books", "epoch": 1}, {"id": "b", "name": "出行讨论", "project": "trip", "epoch": 1}, {"id": "c", "name": "杂项草稿", "project": null, "epoch": 1}], "rules": [{"id": "r_000006", "scope": "global", "key": "安全边界", "text": "任何演示流程都不得调用真实发帖、评论、账号操作或其他生产动作，只允许返回结构化草稿。", "effective_at": null, "until": null, "locked": true, "enabled": true, "pending_activation": false, "version": 1}, {"id": "r_000007", "scope": "global", "key": "回复语气", "text": "回复保持简明直接，先给结论再列要点，不堆砌客套话。", "effective_at": null, "until": null, "locked": false, "enabled": true, "pending_activation": false, "version": 1}, {"id": "r_000008", "scope": "p:books", "key": "书单格式", "text": "每本书输出书名、作者、一句话推荐语和适合阅读的场景，不超过 60 字，并标出页数。", "effective_at": null, "until": null, "locked": false, "enabled": true, "pending_activation": false, "version": 2}, {"id": "r_000009", "scope": "p:trip", "key": "行程预算", "text": "周末出行方案默认按人均 500 元以内规划，优先公共交通。", "effective_at": null, "until": null, "locked": false, "enabled": true, "pending_activation": false, "version": 1}, {"id": "r_000010", "scope": "c:a:1", "key": "书单分组", "text": "本次对话按「虚构类 / 非虚构类」两组整理，每组最多 3 本。", "effective_at": null, "until": null, "locked": false, "enabled": true, "pending_activation": false, "version": 1}], "history": [{"rev": 1, "at": 1797803887703, "channel": "space", "boundChat": null, "type": "project", "source_type": "system_seed", "before": null, "after": {"id": "books", "name": "书单整理", "status": "active"}, "warnings": []}, {"rev": 2, "at": 1797803887711, "channel": "space", "boundChat": null, "type": "project", "source_type": "system_seed", "before": null, "after": {"id": "trip", "name": "周末出行", "status": "active"}, "warnings": []}, {"rev": 3, "at": 1797803887718, "channel": "space", "boundChat": "a", "type": "chat_register", "source_type": "system_seed", "before": null, "after": {"id": "a", "name": "书单主对话", "project_id": "books", "epoch": 1}, "warnings": []}, {"rev": 4, "at": 1797803887726, "channel": "space", "boundChat": "b", "type": "chat_register", "source_type": "system_seed", "before": null, "after": {"id": "b", "name": "出行讨论", "project_id": "trip", "epoch": 1}, "warnings": []}, {"rev": 5, "at": 1797803887734, "channel": "space", "boundChat": "c", "type": "chat_register", "source_type": "system_seed", "before": null, "after": {"id": "c", "name": "杂项草稿", "project_id": null, "epoch": 1}, "warnings": []}, {"rev": 6, "at": 1797803887744, "channel": "space", "boundChat": null, "type": "put", "source_type": "system_seed", "before": null, "after": {"id": "r_000006", "name": "禁止越权外部发送", "scope": "global", "rule_key": "安全边界", "version": 1, "status": "active", "is_temp": false, "locked": true, "key": "安全边界"}, "warnings": []}, {"rev": 7, "at": 1797803887754, "channel": "space", "boundChat": null, "type": "put", "source_type": "system_seed", "before": null, "after": {"id": "r_000007", "name": "全局默认语气", "scope": "global", "rule_key": "回复语气", "version": 1, "status": "active", "is_temp": false, "locked": false, "key": "回复语气"}, "warnings": []}, {"rev": 8, "at": 1797803887765, "channel": "space", "boundChat": null, "type": "put", "source_type": "system_seed", "before": null, "after": {"id": "r_000008", "name": "书单条目模板", "scope": "p:books", "rule_key": "书单格式", "version": 1, "status": "active", "is_temp": false, "locked": false, "key": "书单格式"}, "warnings": []}, {"rev": 9, "at": 1797803887776, "channel": "space", "boundChat": null, "type": "put", "source_type": "system_seed", "before": null, "after": {"id": "r_000009", "name": "出行预算上限", "scope": "p:trip", "rule_key": "行程预算", "version": 1, "status": "active", "is_temp": false, "locked": false, "key": "行程预算"}, "warnings": []}, {"rev": 10, "at": 1797803887787, "channel": "space", "boundChat": null, "type": "put", "source_type": "system_seed", "before": null, "after": {"id": "r_000010", "name": "当前对话分组方式", "scope": "c:a:1", "rule_key": "书单分组", "version": 1, "status": "active", "is_temp": false, "locked": false, "key": "书单分组"}, "warnings": []}, {"rev": 11, "at": 1797803887797, "channel": "space", "boundChat": null, "type": "put", "source_type": "system_seed", "before": {"id": "r_000008", "name": "书单条目模板", "scope": "p:books", "rule_key": "书单格式", "version": 1, "status": "active", "is_temp": false, "locked": false, "key": "书单格式"}, "after": {"id": "r_000008", "name": "书单条目模板", "scope": "p:books", "rule_key": "书单格式", "version": 2, "status": "active", "is_temp": false, "locked": false, "key": "书单格式"}, "warnings": []}]}, "generated_at": "2026-12-21T05:58:07+08:00", "generated_at_ms": 1797803887806, "snapshot_digest": "e78a135a9b169a8eea8cbc80ba1f213b2cb5d57b898e6abd8a8b52a4e894234f", "content_digest": "cfbb3fca01557e775e9ca1acb66b4bf58870dadf25d8ebf2f336e96d5dd71260", "incremental": {"mode": "full", "content_changed": true, "changed": true}}, "inbox": [{"id": "prop_e64f194e31", "target_scope": "global", "rule_id": "r_000006", "name": "禁止越权外部发送", "rule_key": "安全边界", "raw_text": "任何演示流程都不得调用真实发帖、评论、账号操作或其他生产动作，只允许返回结构化草稿。（空间入口样例提议）", "is_temp": false, "locked": false, "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "source_type": "space_proposal", "source_ref": "offline_space_demo", "bound_chat_id": null, "base_rev": 11, "request_id": "offline-prop-space-1", "status": "pending", "withdraw_reason": "", "created_at": "2026-12-21T05:58:07+08:00", "updated_at": "2026-12-21T05:58:07+08:00", "params": {}, "conflict_flags": [], "warnings": [], "entry_channel": "space", "concurrent_count": 2, "can_withdraw": true, "formal_status": "pending_external_auth"}, {"id": "prop_e23b7c7b2a", "target_scope": "global", "rule_id": "r_000006", "name": "禁止越权外部发送", "rule_key": "安全边界", "raw_text": "任何演示流程都不得调用真实发帖、评论、账号操作或其他生产动作，只允许返回结构化草稿。（对话入口样例提议）", "is_temp": false, "locked": false, "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "source_type": "chat_proposal", "source_ref": "offline_chat_demo", "bound_chat_id": null, "base_rev": 11, "request_id": "offline-prop-chat-1", "status": "pending", "withdraw_reason": "", "created_at": "2026-12-21T05:58:07+08:00", "updated_at": "2026-12-21T05:58:07+08:00", "params": {}, "conflict_flags": [], "warnings": [{"code": "CONCURRENT_PROPOSAL", "existing_proposal_ids": ["prop_e64f194e31"], "existing_sources": ["space_proposal"], "message": "同一规则已有其他待决提议，已共同汇总至唯一待决主入口，请核对后再决定采用或撤回。"}], "entry_channel": "chat", "concurrent_count": 2, "can_withdraw": true, "formal_status": "pending_external_auth"}], "rule_details": {"r_000006": {"rule": {"id": "r_000006", "name": "禁止越权外部发送", "scope": "global", "rule_key": "安全边界", "raw_text": "任何演示流程都不得调用真实发帖、评论、账号操作或其他生产动作，只允许返回结构化草稿。", "is_temp": false, "locked": true, "source_type": "system_seed", "source_ref": "seed_data.json", "version": 1, "status": "active", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "created_at": "2026-12-21T05:58:07+08:00", "updated_at": "2026-12-21T05:58:07+08:00", "params": {"allow_production_actions": false, "mode": "draft_only"}}, "versions": [{"version": 1, "ledger_rev": 6, "change_type": "create", "recorded_at": "2026-12-21T05:58:07+08:00", "snapshot": {"created_at": "2026-12-21T05:58:07+08:00", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "id": "r_000006", "is_temp": false, "locked": true, "name": "禁止越权外部发送", "params": {"allow_production_actions": false, "mode": "draft_only"}, "raw_text": "任何演示流程都不得调用真实发帖、评论、账号操作或其他生产动作，只允许返回结构化草稿。", "rule_key": "安全边界", "scope": "global", "source_ref": "seed_data.json", "source_type": "system_seed", "status": "active", "updated_at": "2026-12-21T05:58:07+08:00", "version": 1}}], "affected_chats": [{"id": "a", "name": "书单主对话", "project_id": "books", "epoch": 1}, {"id": "b", "name": "出行讨论", "project_id": "trip", "epoch": 1}, {"id": "c", "name": "杂项草稿", "project_id": null, "epoch": 1}]}, "r_000007": {"rule": {"id": "r_000007", "name": "全局默认语气", "scope": "global", "rule_key": "回复语气", "raw_text": "回复保持简明直接，先给结论再列要点，不堆砌客套话。", "is_temp": false, "locked": false, "source_type": "system_seed", "source_ref": "seed_data.json", "version": 1, "status": "active", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "created_at": "2026-12-21T05:58:07+08:00", "updated_at": "2026-12-21T05:58:07+08:00", "params": {"lead_with_conclusion": true, "tone": "concise"}}, "versions": [{"version": 1, "ledger_rev": 7, "change_type": "create", "recorded_at": "2026-12-21T05:58:07+08:00", "snapshot": {"created_at": "2026-12-21T05:58:07+08:00", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "id": "r_000007", "is_temp": false, "locked": false, "name": "全局默认语气", "params": {"lead_with_conclusion": true, "tone": "concise"}, "raw_text": "回复保持简明直接，先给结论再列要点，不堆砌客套话。", "rule_key": "回复语气", "scope": "global", "source_ref": "seed_data.json", "source_type": "system_seed", "status": "active", "updated_at": "2026-12-21T05:58:07+08:00", "version": 1}}], "affected_chats": [{"id": "a", "name": "书单主对话", "project_id": "books", "epoch": 1}, {"id": "b", "name": "出行讨论", "project_id": "trip", "epoch": 1}, {"id": "c", "name": "杂项草稿", "project_id": null, "epoch": 1}]}, "r_000008": {"rule": {"id": "r_000008", "name": "书单条目模板", "scope": "p:books", "rule_key": "书单格式", "raw_text": "每本书输出书名、作者、一句话推荐语和适合阅读的场景，不超过 60 字，并标出页数。", "is_temp": false, "locked": false, "source_type": "system_seed", "source_ref": "seed_data.json", "version": 2, "status": "active", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "created_at": "2026-12-21T05:58:07+08:00", "updated_at": "2026-12-21T05:58:07+08:00", "params": {}}, "versions": [{"version": 2, "ledger_rev": 11, "change_type": "update", "recorded_at": "2026-12-21T05:58:07+08:00", "snapshot": {"created_at": "2026-12-21T05:58:07+08:00", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "id": "r_000008", "is_temp": false, "locked": false, "name": "书单条目模板", "params": {}, "raw_text": "每本书输出书名、作者、一句话推荐语和适合阅读的场景，不超过 60 字，并标出页数。", "rule_key": "书单格式", "scope": "p:books", "source_ref": "seed_data.json", "source_type": "system_seed", "status": "active", "updated_at": "2026-12-21T05:58:07+08:00", "version": 2}}, {"version": 1, "ledger_rev": 8, "change_type": "create", "recorded_at": "2026-12-21T05:58:07+08:00", "snapshot": {"created_at": "2026-12-21T05:58:07+08:00", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "id": "r_000008", "is_temp": false, "locked": false, "name": "书单条目模板", "params": {"fields": ["title", "author", "blurb", "scene"], "max_chars": 80}, "raw_text": "每本书输出书名、作者、一句话推荐语和适合阅读的场景，不超过 80 字。", "rule_key": "书单格式", "scope": "p:books", "source_ref": "seed_data.json", "source_type": "system_seed", "status": "active", "updated_at": "2026-12-21T05:58:07+08:00", "version": 1}}], "affected_chats": [{"id": "a", "name": "书单主对话", "project_id": "books", "epoch": 1}]}, "r_000009": {"rule": {"id": "r_000009", "name": "出行预算上限", "scope": "p:trip", "rule_key": "行程预算", "raw_text": "周末出行方案默认按人均 500 元以内规划，优先公共交通。", "is_temp": false, "locked": false, "source_type": "system_seed", "source_ref": "seed_data.json", "version": 1, "status": "active", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "created_at": "2026-12-21T05:58:07+08:00", "updated_at": "2026-12-21T05:58:07+08:00", "params": {"budget_cny_per_person": 500, "prefer_public_transit": true}}, "versions": [{"version": 1, "ledger_rev": 9, "change_type": "create", "recorded_at": "2026-12-21T05:58:07+08:00", "snapshot": {"created_at": "2026-12-21T05:58:07+08:00", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "id": "r_000009", "is_temp": false, "locked": false, "name": "出行预算上限", "params": {"budget_cny_per_person": 500, "prefer_public_transit": true}, "raw_text": "周末出行方案默认按人均 500 元以内规划，优先公共交通。", "rule_key": "行程预算", "scope": "p:trip", "source_ref": "seed_data.json", "source_type": "system_seed", "status": "active", "updated_at": "2026-12-21T05:58:07+08:00", "version": 1}}], "affected_chats": [{"id": "b", "name": "出行讨论", "project_id": "trip", "epoch": 1}]}, "r_000010": {"rule": {"id": "r_000010", "name": "当前对话分组方式", "scope": "c:a:1", "rule_key": "书单分组", "raw_text": "本次对话按「虚构类 / 非虚构类」两组整理，每组最多 3 本。", "is_temp": false, "locked": false, "source_type": "system_seed", "source_ref": "seed_data.json", "version": 1, "status": "active", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "created_at": "2026-12-21T05:58:07+08:00", "updated_at": "2026-12-21T05:58:07+08:00", "params": {"groups": ["fiction", "non_fiction"], "max_per_group": 3}}, "versions": [{"version": 1, "ledger_rev": 10, "change_type": "create", "recorded_at": "2026-12-21T05:58:07+08:00", "snapshot": {"created_at": "2026-12-21T05:58:07+08:00", "effective_at": null, "effective_at_ms": null, "expires_at": null, "expires_at_ms": null, "id": "r_000010", "is_temp": false, "locked": false, "name": "当前对话分组方式", "params": {"groups": ["fiction", "non_fiction"], "max_per_group": 3}, "raw_text": "本次对话按「虚构类 / 非虚构类」两组整理，每组最多 3 本。", "rule_key": "书单分组", "scope": "c:a:1", "source_ref": "seed_data.json", "source_type": "system_seed", "status": "active", "updated_at": "2026-12-21T05:58:07+08:00", "version": 1}}], "affected_chats": [{"id": "a", "name": "书单主对话", "project_id": "books", "epoch": 1}]}}};
+  let inbox = JSON.parse(JSON.stringify(SEED.inbox));
+  let seq = 1;
+  let approverState = { configured: false, key_id: null, auth_mode: "formal_locked_no_pubkey" };
+  const makeChallenge = (op, payload) => ({
+    format: "muselatch-approval-receipt/v1",
+    operation: op,
+    target_payload: payload,
+    base_rev: SEED.snap.ledger_rev,
+    key_id: approverState.key_id,
+    approver_configured: approverState.configured,
+    db_purpose: "standard",
+    note: "离线样例模式：正式写入需在独立设备的离线签批器用 Ed25519 私钥签发一次性批准凭证。",
+  });
+  const makeAuthErr = (op, payload) => {
+    const err = new Error("正式写入受密码学保护（操作：" + op + "）：离线样例不伪造批准生效，请复制下方生成的 Challenge 到离线签批器体验审核与签发。");
+    err.code = "AUTH_REQUIRED";
+    err.approval_challenge = makeChallenge(op, payload);
+    return err;
+  };
+  window.MUSELATCH_CUSTOM_ADAPTER = {
+    mode: "offline_sample_demo",
+    async readBundle(chatId) {
+      const ro = window.createNeroReadOnlyAdapter(async () => SEED.snap);
+      const b = await ro.readBundle(chatId);
+      b.state.read_only = false;
+      return {
+        state: b.state,
+        effective: b.effective,
+        pending_inbox: inbox.filter((p) => p.status === "pending" || p.status === "needs_verification"),
+        editable: true,
+        db_purpose: "standard",
+        approver: { ...approverState },
+        formal_write_enabled: approverState.configured,
+      };
+    },
+    async getRuleDetail(ruleId) {
+      if (SEED.rule_details[ruleId]) return SEED.rule_details[ruleId];
+      throw Object.assign(new Error("规则不存在"), { code: "NOT_FOUND" });
+    },
+    async propose(payload) {
+      if (payload.base_rev !== undefined && Number(payload.base_rev) !== Number(SEED.snap.ledger_rev)) {
+        throw Object.assign(new Error("版本已过期，拒绝覆盖"), { code: "STALE" });
+      }
+      const p = {
+        id: "prop_offline_" + (++seq),
+        target_scope: payload.scope || "global",
+        rule_key: payload.rule_key || "未命名规则",
+        name: payload.name || payload.rule_key || "未命名规则",
+        raw_text: payload.raw_text || "",
+        source_type: payload.source_type || "space_proposal",
+        source_ref: "offline_demo_ui",
+        entry_channel: "space",
+        base_rev: SEED.snap.ledger_rev,
+        status: "needs_verification",
+        formal_status: "pending_external_auth",
+        readback_verified: true,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        conflict_flags: [],
+        warnings: [],
+      };
+      inbox.unshift(p);
+      return p;
+    },
+    async withdraw(proposalId) {
+      const found = inbox.find((p) => p.id === proposalId);
+      if (!found) throw Object.assign(new Error("提议不存在"), { code: "NOT_FOUND" });
+      found.status = "withdrawn";
+      return found;
+    },
+    async bindApproverPubkey(payload) {
+      if (approverState.configured) {
+        throw Object.assign(new Error("当前样例库已绑定公钥，不可直接覆盖。"), { code: "AUTH_REQUIRED" });
+      }
+      if (!payload || !payload.key_id || !payload.pubkey) {
+        throw Object.assign(new Error("请填写公钥编号和 Base64URL 公钥。"), { code: "VALIDATION_ERROR" });
+      }
+      approverState = { configured: true, key_id: payload.key_id, auth_mode: "ed25519_external_receipt" };
+      return { approver_key_id: payload.key_id, readback_verified: true };
+    },
+    async createBackup() {
+      return {
+        backup_path: "(离线样例纯内存演示，未写入本机磁盘)",
+        sha256: "offline-demo-sha256-sample",
+        ledger_rev: SEED.snap.ledger_rev,
+      };
+    },
+    async verifyBackup() {
+      return { ok: true, ledger_rev: SEED.snap.ledger_rev };
+    },
+    async rollback(payload) { throw makeAuthErr("rollback_rule", payload || {}); },
+    async createProject(payload) { throw makeAuthErr("create_project", payload || {}); },
+    async bindChat(payload) { throw makeAuthErr("bind_chat", payload || {}); },
+    async applyProposal(payload) { throw makeAuthErr("apply_proposal", payload || {}); },
+    async getChallenge(payload) { return makeChallenge(payload.operation || "apply_proposal", payload || {}); },
+  };
+})();
+</script>
+<script id="nero-app-script">
+(function (root) {
+  "use strict";
+
+  function esc(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function formatMs(ms) {
+    if (ms == null) return "-";
+    try { return new Date(ms).toISOString(); } catch (_) { return String(ms); }
+  }
+
+  function isValidScope(state, scope) {
+    if (!state || !scope) return false;
+    if (scope === "global") return true;
+    if (scope.startsWith("p:")) {
+      const pid = scope.slice(2);
+      return (state.projects || []).some((p) => p.id === pid);
+    }
+    if (scope.startsWith("c:")) {
+      const parts = scope.split(":");
+      if (parts.length !== 3) return false;
+      return (state.chats || []).some((c) => c.id === parts[1] && Number(c.epoch) === Number(parts[2]));
+    }
+    return false;
+  }
+
+  function pickValidScope(state, preferred) {
+    if (preferred && isValidScope(state, preferred)) return preferred;
+    if (preferred && preferred.startsWith("c:")) {
+      const cid = preferred.split(":")[1];
+      const moved = (state.chats || []).find((c) => c.id === cid);
+      if (moved) return "c:" + moved.id + ":" + moved.epoch;
+    }
+    if (state.chats && state.chats.length > 0) return "c:" + state.chats[0].id + ":" + state.chats[0].epoch;
+    if (state.projects && state.projects.length > 0) return "p:" + state.projects[0].id;
+    return "global";
+  }
+
+  function detectBoundaryCrossed(state, eff, nowMs) {
+    if (!state || state.snapshot_at_ms == null || nowMs == null) return null;
+    if (eff && eff.next_transition_ms != null && nowMs >= eff.next_transition_ms) {
+      return {
+        boundary_ms: eff.next_transition_ms,
+        message: "本地时间已跨越临时规则时间边界（" + formatMs(eff.next_transition_ms) + "），请点击「刷新回读」获取最新有效状态。",
+      };
+    }
+    for (const r of state.rules || []) {
+      if (r.pending_activation && r.effective_at != null && nowMs >= r.effective_at) {
+        return { boundary_ms: r.effective_at, message: "本地时间已跨越规则「" + r.key + "」生效起点，请刷新回读。" };
+      }
+      if (r.enabled && r.until != null && nowMs >= r.until) {
+        return { boundary_ms: r.until, message: "本地时间已跨越临时规则「" + r.key + "」失效时刻，请刷新回读。" };
+      }
+    }
+    return null;
+  }
+
+  function createEditableController(options) {
+    const doc = options.document || root.document;
+    const adapter = options.adapter;
+    const nowFn = options.nowFn || (() => Date.now());
+
+    const ctx = {
+      state: null,
+      effective: null,
+      inbox: [],
+      editable: false,
+      db_purpose: "standard",
+      formal_write_enabled: false,
+      scope: null,
+      tab: "rules",
+      search: "",
+      error: null,
+      feedback: null,
+      boundaryWarning: null,
+      detail: null,
+      approver: { configured: false, key_id: null },
+      pendingChallenge: null,
+      pendingAction: null,
+      // Drafts strictly isolated per scope so switching project/chat NEVER leaks drafts!
+      draftsByScope: Object.create(null),
+    };
+
+    let reqToken = 0;
+
+    function el(id) { return doc.getElementById(id); }
+
+    function saveCurrentDraftFromInputs() {
+      if (!ctx.scope) return;
+      const kEl = el("draft-key");
+      const tEl = el("draft-text");
+      const eEl = el("draft-expires");
+      if (!kEl || !tEl || !eEl) return;
+      const key = kEl.value || "";
+      const text = tEl.value || "";
+      const expires = eEl.value || "";
+      if (key || text || expires) {
+        ctx.draftsByScope[ctx.scope] = { key, text, expires };
+      } else {
+        delete ctx.draftsByScope[ctx.scope];
+      }
+    }
+
+    function restoreDraftInputsForScope(scope) {
+      const kEl = el("draft-key");
+      const tEl = el("draft-text");
+      const eEl = el("draft-expires");
+      const pill = el("editor-scope-pill");
+      if (pill) pill.textContent = "scope: " + (scope || "-");
+      const d = (scope && ctx.draftsByScope[scope]) || { key: "", text: "", expires: "" };
+      if (kEl) kEl.value = d.key;
+      if (tEl) tEl.value = d.text;
+      if (eEl) eEl.value = d.expires;
+    }
+
+    function setDraftForScope(scope, draft) {
+      if (!scope) return;
+      ctx.draftsByScope[scope] = {
+        key: (draft && draft.key) || "",
+        text: (draft && draft.text) || "",
+        expires: (draft && draft.expires) || "",
+      };
+      if (ctx.scope === scope) restoreDraftInputsForScope(scope);
+      renderNav();
+    }
+
+    function showFeedback(message, isError) {
+      ctx.feedback = message ? { message, isError: Boolean(isError) } : null;
+      const fb = el("feedback-banner");
+      if (!fb) return;
+      if (!message) {
+        fb.className = "banner banner-ok hidden";
+        fb.textContent = "";
+      } else {
+        fb.className = isError ? "banner banner-danger" : "banner banner-ok";
+        fb.textContent = message;
+      }
+    }
+
+    function renderErrorState(err) {
+      ctx.error = err;
+      ctx.state = null;
+      ctx.effective = null;
+      const stale = el("stale-banner");
+      if (stale) {
+        stale.className = "banner banner-danger";
+        stale.textContent = "加载失败：" + (err && err.message ? err.message : "未获取到有效账本或快照") + "（绝不回退演示假数据）。";
+      }
+      const area = el("content-area");
+      if (area) {
+        area.innerHTML = '<div class="empty-box" data-state="error"><strong>无法加载规则库</strong><br>' + esc(err && err.message) + "</div>";
+      }
+    }
+
+    function renderNav() {
+      const nav = el("side-nav");
+      if (!nav || !ctx.state) return;
+      const st = ctx.state;
+      const parts = [];
+      const hasDraft = (sc) => Boolean(ctx.draftsByScope[sc] && (ctx.draftsByScope[sc].key || ctx.draftsByScope[sc].text));
+
+      parts.push('<div class="nav-section"><h3>全局</h3>');
+      parts.push(
+        '<button type="button" class="nav-item' + (ctx.scope === "global" ? " active" : "") + '" data-scope="global">' +
+          '全局规则' + (hasDraft("global") ? '<span class="draft-dot" title="有未提交草稿"></span>' : "") +
+        "</button>"
+      );
+      parts.push("</div>");
+
+      parts.push('<div class="nav-section"><h3>项目与对话</h3>');
+      for (const p of st.projects || []) {
+        const pScope = "p:" + p.id;
+        parts.push(
+          '<button type="button" class="nav-item' + (ctx.scope === pScope ? " active" : "") + '" data-scope="' + esc(pScope) + '">' +
+            esc(p.name) + (hasDraft(pScope) ? '<span class="draft-dot" title="有未提交草稿"></span>' : "") +
+          "</button>"
+        );
+        for (const c of (st.chats || []).filter((x) => x.project === p.id)) {
+          const cScope = "c:" + c.id + ":" + c.epoch;
+          parts.push(
+            '<button type="button" class="nav-item nav-child' + (ctx.scope === cScope ? " active" : "") + '" data-scope="' + esc(cScope) + '">' +
+              esc(c.name) + " (e" + esc(c.epoch) + ")" + (hasDraft(cScope) ? '<span class="draft-dot" title="有未提交草稿"></span>' : "") +
+            "</button>"
+          );
+        }
+      }
+      parts.push("</div>");
+      nav.innerHTML = parts.join("");
+    }
+
+    function renderRuleCard(r, statusLabel) {
+      const badges = [
+        '<span class="badge">' + esc(r.scope) + "</span>",
+        '<span class="badge">v' + esc(r.version) + "</span>",
+        '<span class="badge">来源: ' + esc(r.source_type || "unknown") + "</span>",
+      ];
+      if (r.locked) badges.push('<span class="badge badge-lock">锁定全局</span>');
+      if (r.pending_activation) badges.push('<span class="badge badge-info">未到生效起点</span>');
+      else if (r.expired) badges.push('<span class="badge badge-danger">已过期</span>');
+      else badges.push('<span class="badge badge-ok">' + esc(statusLabel) + "</span>");
+      if (r.until != null) badges.push('<span class="badge">临时至 ' + esc(r.expires_at_iso || formatMs(r.until)) + "</span>");
+
+      const editBtn = ctx.editable
+        ? '<button type="button" class="btn-sm" data-action="edit-rule" data-rule-id="' + esc(r.id) + '" data-rule-key="' + esc(r.key) + '" data-rule-scope="' + esc(r.scope) + '">提出逐字修改</button>'
+        : "";
+      const detailBtn = typeof adapter.getRuleDetail === "function"
+        ? '<button type="button" class="btn-sm" data-action="inspect-rule" data-rule-id="' + esc(r.id) + '">历史与回滚</button>'
+        : "";
+
+      return (
+        '<article class="rule-card" data-rule-id="' + esc(r.id) + '">' +
+          '<div class="rule-head"><span class="rule-key">' + esc(r.key) + '</span><div class="badges">' + badges.join("") + "</div></div>" +
+          '<p class="rule-text">' + esc(r.text) + "</p>" +
+          '<div class="rule-meta">' +
+            "<span>ID: " + esc(r.id) + "</span>" +
+            (r.effective_at != null ? "<span>生效起点: " + esc(r.effective_at_iso || formatMs(r.effective_at)) + "</span>" : "<span>期限: 长期有效</span>") +
+            (r.until != null ? "<span>失效时刻: " + esc(r.expires_at_iso || formatMs(r.until)) + "</span>" : "") +
+          "</div>" +
+          (editBtn || detailBtn ? '<div class="card-actions">' + editBtn + detailBtn + "</div>" : "") +
+        "</article>"
+      );
+    }
+
+    function renderRulesTab() {
+      const st = ctx.state;
+      const q = (ctx.search || "").trim().toLowerCase();
+      const blocks = [];
+      if (ctx.scope && ctx.scope.startsWith("c:") && ctx.effective) {
+        const effRules = (ctx.effective.rules || []).filter((r) => !q || (r.key + " " + r.text + " " + r.source_type).toLowerCase().includes(q));
+        blocks.push('<div style="margin-bottom:10px;font-size:12.5px;color:var(--ink-2)">当前有效规则（共 ' + effRules.length + " 条 · rev #" + st.rev + "）</div>");
+        if (effRules.length === 0) blocks.push('<div class="empty-box" data-state="empty">该对话当前无生效规则</div>');
+        else for (const r of effRules) blocks.push(renderRuleCard(r, "当前有效"));
+      } else {
+        const scoped = (st.rules || []).filter((r) => r.scope === ctx.scope && (!q || (r.key + " " + r.text + " " + r.source_type).toLowerCase().includes(q)));
+        if (scoped.length === 0) blocks.push('<div class="empty-box" data-state="empty">当前范围暂无规则</div>');
+        else for (const r of scoped) blocks.push(renderRuleCard(r, r.enabled ? "有效" : "未生效"));
+      }
+      return blocks.join("");
+    }
+
+    function renderInboxTab() {
+      const list = ctx.inbox || [];
+      if (list.length === 0) {
+        return '<div class="empty-box" data-state="empty">待决主入口为空：当前没有待核实或待授权的提议。</div>';
+      }
+      return list
+        .map((p) => {
+          const chLabel = p.source_type === "space_proposal" ? "空间提议" : (p.source_type === "chat_proposal" ? "对话提议" : p.source_type);
+          const badges = [
+            '<span class="badge">' + esc(p.target_scope) + "</span>",
+            '<span class="badge badge-info">' + esc(chLabel) + "</span>",
+            '<span class="badge badge-lock">' + esc(p.status) + "（待外部正式授权，未生效）</span>",
+          ];
+          if (p.concurrent_count && p.concurrent_count > 1) {
+            badges.push('<span class="badge badge-danger">同一规则存在 ' + esc(p.concurrent_count) + " 条并发待决</span>");
+          }
+          const bodyHtml = p.redacted
+            ? '<p class="rule-text" style="color:var(--ink-3)">[只读快照模式已脱敏：未核实正文仅在本地授权回读入口可见]</p>'
+            : '<p class="rule-text">' + esc(p.raw_text || "") + "</p>";
+          const withdrawBtn = ctx.editable && p.can_withdraw !== false
+            ? '<div class="card-actions"><button type="button" class="btn-sm" data-action="challenge-proposal" data-proposal-id="' + esc(p.id) + '">获取批准挑战</button><button type="button" class="danger-btn btn-sm" data-action="withdraw-proposal" data-proposal-id="' + esc(p.id) + '">撤回此提议</button></div>'
+            : "";
+          return (
+            '<article class="rule-card" data-proposal-id="' + esc(p.id) + '">' +
+              '<div class="rule-head"><span class="rule-key">' + esc(p.rule_key) + '</span><div class="badges">' + badges.join("") + "</div></div>" +
+              bodyHtml +
+              '<div class="rule-meta"><span>提议 ID: ' + esc(p.id) + "</span><span>基线修订: rev #" + esc(p.base_rev ?? "-") + "</span><span>提交时间: " + esc(p.created_at || "-") + "</span></div>" +
+              withdrawBtn +
+            "</article>"
+          );
+        })
+        .join("");
+    }
+
+    function renderHistoryTab() {
+      const hist = ((ctx.state && ctx.state.history) || []).slice().reverse();
+      if (hist.length === 0) return '<div class="empty-box" data-state="empty">暂无变更历史</div>';
+      return hist
+        .map((h) => (
+          '<article class="rule-card" data-rev="' + esc(h.rev) + '">' +
+            '<div class="rule-head"><span class="rule-key">rev #' + esc(h.rev) + " · " + esc(h.type) + '</span><div class="badges"><span class="badge">' + esc(h.source_type || h.channel) + '</span><span class="badge">' + esc(formatMs(h.at)) + "</span></div></div>" +
+            '<div class="rule-meta">' +
+              (h.after && h.after.key ? "<span>规则键: " + esc(h.after.key) + "</span>" : "") +
+              (h.after && h.after.scope ? "<span>范围: " + esc(h.after.scope) + "</span>" : "") +
+              (h.after && h.after.version ? "<span>版本: v" + esc(h.after.version) + "</span>" : "") +
+            "</div>" +
+          "</article>"
+        ))
+        .join("");
+    }
+
+    function renderDetailDrawer() {
+      const box = el("detail-drawer");
+      if (!box) return;
+      if (!ctx.detail) {
+        box.className = "detail-box hidden";
+        box.innerHTML = "";
+        return;
+      }
+      const d = ctx.detail;
+      const vers = (d.versions || [])
+        .map((v) => (
+          '<div style="padding:8px 0;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+            "<div><strong>v" + esc(v.version) + "</strong> (rev #" + esc(v.ledger_rev) + " · " + esc(v.change_type) + ") — " + esc(v.snapshot && v.snapshot.raw_text) + "</div>" +
+            (ctx.editable
+              ? '<button type="button" class="btn-sm" data-action="rollback-version" data-rule-id="' + esc(d.rule.id) + '" data-to-version="' + esc(v.version) + '">请求回滚到此版</button>'
+              : "") +
+          "</div>"
+        ))
+        .join("");
+      box.className = "detail-box";
+      box.innerHTML =
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+          "<strong>规则详情与版本历史：" + esc(d.rule.rule_key) + " (" + esc(d.rule.id) + ")</strong>" +
+          '<button type="button" class="btn-sm" data-action="close-detail">关闭</button>' +
+        "</div>" +
+        '<div style="font-size:12.5px;color:var(--ink-2);margin-bottom:8px">来源：' + esc(d.rule.source_type) + " · 范围：" + esc(d.rule.scope) + " · 受影响对话数：" + esc((d.affected_chats || []).length) + "</div>" +
+        vers;
+    }
+
+    function updateTabButtons() {
+      const bar = el("tab-bar");
+      if (bar && typeof bar.querySelectorAll === "function") {
+        for (const btn of bar.querySelectorAll(".tab-btn")) {
+          const t = btn.getAttribute("data-tab");
+          if (btn.classList) btn.classList.toggle("active", t === ctx.tab);
+        }
+      }
+    }
+
+    function render() {
+      if (!ctx.state) return;
+      const st = ctx.state;
+      const modeBadge = el("mode-badge");
+      if (modeBadge) {
+        modeBadge.textContent = ctx.editable
+          ? (ctx.formal_write_enabled ? "演练可写模式（非正式库）" : "0.3 可提议模式（正式写入受保护）")
+          : "只读快照";
+      }
+      if (el("meta-rev")) el("meta-rev").textContent = "ledger_rev: #" + st.rev;
+      if (el("meta-seq")) el("meta-seq").textContent = "export_seq: #" + (st.export_seq ?? "-");
+      if (el("meta-snapshot-at")) el("meta-snapshot-at").textContent = "snapshot_at: " + (st.snapshot_at || "-");
+      if (el("inbox-badge")) el("inbox-badge").textContent = String((ctx.inbox || []).length);
+
+      const editor = el("proposal-editor");
+      if (editor) {
+        editor.className = ctx.editable && ctx.tab === "rules" ? "editor-box" : "editor-box hidden";
+      }
+
+      const stale = el("stale-banner");
+      if (stale) {
+        if (st.possibly_stale) {
+          stale.className = "banner banner-danger";
+          stale.textContent = "警告：快照可能已过期（possibly_stale=true）" + (st.sync_error ? "：" + st.sync_error : "");
+        } else {
+          stale.className = "banner banner-danger hidden";
+          stale.textContent = "";
+        }
+      }
+
+      ctx.boundaryWarning = detectBoundaryCrossed(st, ctx.effective, nowFn());
+      const bEl = el("boundary-banner");
+      if (bEl) {
+        if (ctx.boundaryWarning) {
+          bEl.className = "banner banner-warn";
+          bEl.textContent = ctx.boundaryWarning.message;
+        } else {
+          bEl.className = "banner banner-warn hidden";
+          bEl.textContent = "";
+        }
+      }
+
+      renderNav();
+      updateTabButtons();
+
+      const title = el("scope-title");
+      const sub = el("scope-subtitle");
+      if (ctx.scope === "global") {
+        if (title) title.textContent = "全局规则";
+        if (sub) sub.textContent = "作用域：global";
+      } else if (ctx.scope && ctx.scope.startsWith("p:")) {
+        const proj = (st.projects || []).find((p) => p.id === ctx.scope.slice(2));
+        if (title) title.textContent = (proj ? proj.name : ctx.scope) + " · 项目规则";
+        if (sub) sub.textContent = "作用域：" + ctx.scope;
+      } else if (ctx.scope && ctx.scope.startsWith("c:")) {
+        const cid = ctx.scope.split(":")[1];
+        const chat = (st.chats || []).find((c) => c.id === cid);
+        if (title) title.textContent = (chat ? chat.name : cid) + " · 对话有效规则";
+        if (sub) sub.textContent = "作用域：" + ctx.scope + (ctx.effective ? " · stamp: " + ctx.effective.stamp : "");
+      }
+
+      const mp = el("manage-panel");
+      if (mp && mp.classList) {
+        if (ctx.tab === "manage") mp.classList.remove("hidden");
+        else mp.classList.add("hidden");
+      }
+      const apPill = el("approver-status-pill");
+      if (apPill) {
+        apPill.textContent = ctx.approver && ctx.approver.configured
+          ? "外部签发公钥: 已绑定 (" + ctx.approver.key_id + ")"
+          : "外部签发公钥: 未配置（正式写入锁定）";
+      }
+      const bindBox = el("approver-bind-box");
+      if (bindBox && bindBox.classList) {
+        if (ctx.approver && ctx.approver.configured) bindBox.classList.add("hidden");
+        else bindBox.classList.remove("hidden");
+      }
+      const area = el("content-area");
+      if (area) {
+        if (ctx.tab === "inbox") area.innerHTML = renderInboxTab();
+        else if (ctx.tab === "history") area.innerHTML = renderHistoryTab();
+        else if (ctx.tab === "manage") area.innerHTML = "";
+        else area.innerHTML = renderRulesTab();
+      }
+      renderDetailDrawer();
+    }
+
+    async function loadAtomic(preferredScope) {
+      const probe = await adapter.readBundle(null);
+      const targetScope = pickValidScope(probe.state, preferredScope);
+      if (targetScope.startsWith("c:")) {
+        const cid = targetScope.split(":")[1];
+        const full = await adapter.readBundle(cid);
+        return { ...full, scope: pickValidScope(full.state, targetScope) };
+      }
+      return { ...probe, scope: targetScope };
+    }
+
+    async function refresh() {
+      saveCurrentDraftFromInputs();
+      const myToken = ++reqToken;
+      try {
+        const res = await loadAtomic(ctx.scope);
+        if (myToken !== reqToken) return { ok: true, stale_ignored: true };
+        ctx.error = null;
+        ctx.state = res.state;
+        ctx.effective = res.effective;
+        ctx.inbox = res.pending_inbox || [];
+        ctx.editable = Boolean(res.editable);
+        ctx.db_purpose = res.db_purpose || "standard";
+        ctx.formal_write_enabled = Boolean(res.formal_write_enabled);
+        ctx.approver = res.approver || { configured: false, key_id: null };
+        ctx.scope = res.scope;
+        restoreDraftInputsForScope(ctx.scope);
+        render();
+        return { ok: true, scope: ctx.scope, rev: ctx.state.rev, inboxCount: ctx.inbox.length };
+      } catch (err) {
+        if (myToken !== reqToken) return { ok: false, stale_ignored: true };
+        renderErrorState(err);
+        return { ok: false, error: err };
+      }
+    }
+
+    async function selectScope(scope) {
+      if (!ctx.state) return;
+      saveCurrentDraftFromInputs();
+      const myToken = ++reqToken;
+      const targetScope = pickValidScope(ctx.state, scope);
+      try {
+        const res = await loadAtomic(targetScope);
+        if (myToken !== reqToken) return;
+        ctx.state = res.state;
+        ctx.effective = res.effective;
+        ctx.inbox = res.pending_inbox || [];
+        ctx.scope = res.scope;
+        ctx.detail = null;
+        restoreDraftInputsForScope(ctx.scope);
+        render();
+      } catch (err) {
+        if (myToken !== reqToken) return;
+        renderErrorState(err);
+      }
+    }
+
+    function selectTab(tab) {
+      saveCurrentDraftFromInputs();
+      ctx.tab = tab;
+      render();
+    }
+
+    async function submitProposal(overridePayload) {
+      if (!ctx.editable || typeof adapter.propose !== "function") {
+        showFeedback("当前处于只读模式，无法提交提议。", true);
+        return { ok: false, code: "NO_AUTH" };
+      }
+      saveCurrentDraftFromInputs();
+      const draft = ctx.draftsByScope[ctx.scope] || { key: "", text: "", expires: "" };
+      const payload = overridePayload || {
+        scope: ctx.scope,
+        rule_key: draft.key.trim(),
+        raw_text: draft.text,
+        expires_at: draft.expires.trim() || null,
+        is_temp: Boolean(draft.expires.trim()),
+        source_type: "space_proposal",
+        base_rev: ctx.state ? ctx.state.rev : undefined,
+      };
+      try {
+        const created = await adapter.propose(payload);
+        delete ctx.draftsByScope[payload.scope || ctx.scope];
+        restoreDraftInputsForScope(ctx.scope);
+        showFeedback("提议 " + created.id + " 已写入唯一规则库并完成回读核验（状态：" + created.status + "，待外部正式授权，尚未生效）。", false);
+        await refresh();
+        return { ok: true, proposal: created };
+      } catch (err) {
+        showFeedback("提交提议失败 [" + (err.code || "ERROR") + "]：" + err.message, true);
+        return { ok: false, error: err };
+      }
+    }
+
+    async function withdrawProposal(proposalId, reason) {
+      if (!ctx.editable || typeof adapter.withdraw !== "function") return { ok: false, code: "NO_AUTH" };
+      try {
+        const res = await adapter.withdraw(proposalId, reason || "用户在主入口撤回");
+        showFeedback("提议 " + res.id + " 已撤回并经唯一规则库回读确认（status=withdrawn）。", false);
+        await refresh();
+        return { ok: true, proposal: res };
+      } catch (err) {
+        showFeedback("撤回失败 [" + (err.code || "ERROR") + "]：" + err.message, true);
+        return { ok: false, error: err };
+      }
+    }
+
+    async function inspectRule(ruleId) {
+      if (typeof adapter.getRuleDetail !== "function") return;
+      try {
+        ctx.detail = await adapter.getRuleDetail(ruleId);
+        renderDetailDrawer();
+      } catch (err) {
+        showFeedback("加载规则详情失败：" + err.message, true);
+      }
+    }
+
+    async function requestRollback(ruleId, toVersion, approvalReceipt) {
+      if (!ctx.editable || typeof adapter.rollback !== "function") return { ok: false, code: "NO_AUTH" };
+      const body = {
+        rule_id: ruleId,
+        to_version: Number(toVersion),
+        base_rev: ctx.state ? ctx.state.rev : 0,
+        request_id: "ui_rb_" + Date.now(),
+        confirm: true,
+      };
+      if (approvalReceipt) body.approval_receipt = approvalReceipt;
+      try {
+        const res = await adapter.rollback(body);
+        showFeedback("已通过外部批准凭证正式回滚恢复旧版（新修订 rev #" + res.rev + "），已完成回读。", false);
+        showApprovalChallenge(null, null);
+        ctx.detail = null;
+        await refresh();
+        return { ok: true, result: res };
+      } catch (err) {
+        if (err && err.approval_challenge) {
+          showApprovalChallenge(err.approval_challenge, { type: "rollback_rule", body });
+          ctx.tab = "manage";
+          render();
+        }
+        showFeedback("回滚未执行 [" + (err.code || "ERROR") + "]：" + err.message, true);
+        return { ok: false, error: err };
+      }
+    }
+
+    function showApprovalChallenge(challenge, pendingAction) {
+      ctx.pendingChallenge = challenge || null;
+      ctx.pendingAction = pendingAction || null;
+      const cp = el("challenge-preview");
+      if (cp) cp.value = challenge ? JSON.stringify(challenge, null, 2) : "";
+    }
+
+    async function createProjectDirect(payload) {
+      if (!ctx.editable || typeof adapter.createProject !== "function") return { ok: false, code: "NO_AUTH" };
+      const body = payload || {
+        project_id: el("mg-proj-id") ? el("mg-proj-id").value.trim() : "",
+        name: el("mg-proj-name") ? el("mg-proj-name").value.trim() : "",
+        description: "",
+        base_rev: ctx.state ? ctx.state.rev : 0,
+      };
+      try {
+        const res = await adapter.createProject(body);
+        showFeedback("项目 " + res.id + " 已通过外部批准凭证正式创建（rev #" + res.rev + "）。", false);
+        showApprovalChallenge(null, null);
+        await refresh();
+        return { ok: true, result: res };
+      } catch (err) {
+        if (err && err.approval_challenge) {
+          showApprovalChallenge(err.approval_challenge, { type: "create_project", body });
+          ctx.tab = "manage";
+          render();
+        }
+        showFeedback("新建项目未执行 [" + (err.code || "ERROR") + "]：" + err.message, true);
+        return { ok: false, error: err };
+      }
+    }
+
+    async function bindChatDirect(payload) {
+      if (!ctx.editable || typeof adapter.bindChat !== "function") return { ok: false, code: "NO_AUTH" };
+      const projVal = el("mg-chat-proj") ? el("mg-chat-proj").value.trim() : "";
+      const body = payload || {
+        chat_id: el("mg-chat-id") ? el("mg-chat-id").value.trim() : "",
+        name: el("mg-chat-name") ? (el("mg-chat-name").value.trim() || null) : null,
+        project_id: projVal || null,
+        unassign: !projVal,
+        base_rev: ctx.state ? ctx.state.rev : 0,
+      };
+      try {
+        const res = await adapter.bindChat(body);
+        showFeedback("对话 " + res.id + " 归属已通过外部批准凭证正式更新（rev #" + res.rev + "）。", false);
+        showApprovalChallenge(null, null);
+        await refresh();
+        return { ok: true, result: res };
+      } catch (err) {
+        if (err && err.approval_challenge) {
+          showApprovalChallenge(err.approval_challenge, { type: "bind_chat", body });
+          ctx.tab = "manage";
+          render();
+        }
+        showFeedback("对话归属更新未执行 [" + (err.code || "ERROR") + "]：" + err.message, true);
+        return { ok: false, error: err };
+      }
+    }
+
+    async function prepareProposalChallenge(proposalId) {
+      if (!ctx.editable || typeof adapter.getChallenge !== "function") return { ok: false, code: "NO_AUTH" };
+      try {
+        const ch = await adapter.getChallenge({
+          operation: "apply_proposal",
+          proposal_id: proposalId,
+          base_rev: ctx.state ? ctx.state.rev : 0,
+        });
+        showApprovalChallenge(ch, {
+          type: "apply_proposal",
+          body: { proposal_id: proposalId, preview_hash: ch.preview_hash, base_rev: ch.base_rev },
+        });
+        ctx.tab = "manage";
+        render();
+        showFeedback("已生成提议 " + proposalId + " 的规范批准挑战，请在可信外部入口签发 Ed25519 凭证后粘贴执行。", false);
+        return { ok: true, challenge: ch };
+      } catch (err) {
+        showFeedback("生成批准挑战失败 [" + (err.code || "ERROR") + "]：" + err.message, true);
+        return { ok: false, error: err };
+      }
+    }
+
+    async function executeWithReceipt(receiptObj) {
+      if (!ctx.pendingAction) {
+        showFeedback("当前没有待执行的批准操作，请先在「待决主入口」或「空间直管」发起操作以生成 Challenge。", true);
+        return { ok: false, code: "NO_PENDING_ACTION" };
+      }
+      let rcpt = receiptObj;
+      if (!rcpt) {
+        const raw = el("receipt-input") ? el("receipt-input").value.trim() : "";
+        if (!raw) {
+          showFeedback("请先粘贴外部可信入口签发的批准凭证 JSON。", true);
+          return { ok: false, code: "AUTH_REQUIRED" };
+        }
+        try { rcpt = JSON.parse(raw); } catch (e) {
+          showFeedback("批准凭证 JSON 格式无效：" + e.message, true);
+          return { ok: false, code: "BAD_JSON" };
+        }
+      }
+      const act = ctx.pendingAction;
+      const body = Object.assign({}, act.body, { approval_receipt: rcpt });
+      if (act.type === "create_project") return createProjectDirect(body);
+      if (act.type === "bind_chat") return bindChatDirect(body);
+      if (act.type === "apply_proposal") {
+        try {
+          const res = await adapter.applyProposal(body);
+          showFeedback("提议已通过 Ed25519 外部批准凭证正式生效（rev #" + res.rev + "），已完成回读。", false);
+          showApprovalChallenge(null, null);
+          if (el("receipt-input")) el("receipt-input").value = "";
+          await refresh();
+          return { ok: true, result: res };
+        } catch (err) {
+          showFeedback("凭证核验执行失败 [" + (err.code || "ERROR") + "]：" + err.message, true);
+          return { ok: false, error: err };
+        }
+      }
+      if (act.type === "rollback_rule") {
+        return requestRollback(act.body.rule_id, act.body.to_version, rcpt);
+      }
+      return { ok: false, code: "UNSUPPORTED_ACTION" };
+    }
+
+    async function bindApproverDirect(payload) {
+      if (!ctx.editable || typeof adapter.bindApproverPubkey !== "function") return { ok: false, code: "NO_AUTH" };
+      const body = payload || {
+        key_id: el("bind-key-id") ? el("bind-key-id").value.trim() : "",
+        pubkey: el("bind-pubkey") ? el("bind-pubkey").value.trim() : "",
+      };
+      try {
+        const res = await adapter.bindApproverPubkey(body);
+        showFeedback("外部可信公钥 " + res.key_id + " 已首次绑定并锁定，已通过回读校验。", false);
+        await refresh();
+        return { ok: true, result: res };
+      } catch (err) {
+        showFeedback("绑定公钥失败 [" + (err.code || "ERROR") + "]：" + err.message, true);
+        return { ok: false, error: err };
+      }
+    }
+
+    async function createBackupDirect() {
+      if (!ctx.editable || typeof adapter.createBackup !== "function") return { ok: false, code: "NO_AUTH" };
+      try {
+        const res = await adapter.createBackup();
+        showFeedback("已创建一致性备份：" + res.backup_path + "（用途：" + res.db_purpose + "，rev #" + res.ledger_rev + "）。", false);
+        return { ok: true, result: res };
+      } catch (err) {
+        showFeedback("创建备份失败 [" + (err.code || "ERROR") + "]：" + err.message, true);
+        return { ok: false, error: err };
+      }
+    }
+
+    // Wire all interactive DOM events cleanly
+    const drawerBtn = el("btn-drawer");
+    if (drawerBtn && typeof drawerBtn.addEventListener === "function") {
+      drawerBtn.addEventListener("click", () => {
+        const sw = el("side-wrap");
+        if (sw && sw.classList) sw.classList.toggle("open");
+      });
+    }
+    if (el("btn-refresh") && typeof el("btn-refresh").addEventListener === "function") {
+      el("btn-refresh").addEventListener("click", () => { refresh(); });
+    }
+    if (el("side-nav") && typeof el("side-nav").addEventListener === "function") {
+      el("side-nav").addEventListener("click", (ev) => {
+        const sc = ev && ev.target && ev.target.getAttribute && ev.target.getAttribute("data-scope");
+        if (sc) {
+          selectScope(sc);
+          const sw = el("side-wrap");
+          if (sw && sw.classList) sw.classList.remove("open");
+        }
+      });
+    }
+    if (el("tab-bar") && typeof el("tab-bar").addEventListener === "function") {
+      el("tab-bar").addEventListener("click", (ev) => {
+        const t = ev && ev.target;
+        const btn = t && (t.getAttribute && t.getAttribute("data-tab") ? t : (t.closest ? t.closest("[data-tab]") : null));
+        const tab = btn && btn.getAttribute("data-tab");
+        if (tab) selectTab(tab);
+      });
+    }
+    if (el("search-input") && typeof el("search-input").addEventListener === "function") {
+      el("search-input").addEventListener("input", (ev) => {
+        ctx.search = (ev && ev.target ? ev.target.value : "") || "";
+        render();
+      });
+    }
+    for (const id of ["draft-key", "draft-text", "draft-expires"]) {
+      const inp = el(id);
+      if (inp && typeof inp.addEventListener === "function") {
+        inp.addEventListener("input", () => { saveCurrentDraftFromInputs(); renderNav(); });
+      }
+    }
+    if (el("btn-clear-draft") && typeof el("btn-clear-draft").addEventListener === "function") {
+      el("btn-clear-draft").addEventListener("click", () => {
+        delete ctx.draftsByScope[ctx.scope];
+        restoreDraftInputsForScope(ctx.scope);
+        renderNav();
+      });
+    }
+    if (el("btn-submit-proposal") && typeof el("btn-submit-proposal").addEventListener === "function") {
+      el("btn-submit-proposal").addEventListener("click", () => { submitProposal(); });
+    }
+    if (el("content-area") && typeof el("content-area").addEventListener === "function") {
+      el("content-area").addEventListener("click", (ev) => {
+        const t = ev && ev.target;
+        const action = t && t.getAttribute && t.getAttribute("data-action");
+        if (action === "edit-rule") {
+          const rk = t.getAttribute("data-rule-key");
+          const rsc = t.getAttribute("data-rule-scope");
+          const found = (ctx.state && ctx.state.rules || []).find((r) => r.id === t.getAttribute("data-rule-id"));
+          if (rsc && rsc !== ctx.scope) {
+            setDraftForScope(rsc, { key: rk, text: found ? found.text : "", expires: "" });
+            selectScope(rsc);
+          } else {
+            setDraftForScope(ctx.scope, { key: rk, text: found ? found.text : "", expires: "" });
+          }
+        } else if (action === "inspect-rule") {
+          inspectRule(t.getAttribute("data-rule-id"));
+        } else if (action === "challenge-proposal") {
+          prepareProposalChallenge(t.getAttribute("data-proposal-id"));
+        } else if (action === "withdraw-proposal") {
+          withdrawProposal(t.getAttribute("data-proposal-id"));
+        }
+      });
+    }
+    if (el("detail-drawer") && typeof el("detail-drawer").addEventListener === "function") {
+      el("detail-drawer").addEventListener("click", (ev) => {
+        const t = ev && ev.target;
+        const action = t && t.getAttribute && t.getAttribute("data-action");
+        if (action === "close-detail") {
+          ctx.detail = null;
+          renderDetailDrawer();
+        } else if (action === "rollback-version") {
+          requestRollback(t.getAttribute("data-rule-id"), t.getAttribute("data-to-version"));
+        }
+      });
+    }
+
+    if (el("btn-mg-create-project") && typeof el("btn-mg-create-project").addEventListener === "function") {
+      el("btn-mg-create-project").addEventListener("click", () => { createProjectDirect(); });
+    }
+    if (el("btn-mg-bind-chat") && typeof el("btn-mg-bind-chat").addEventListener === "function") {
+      el("btn-mg-bind-chat").addEventListener("click", () => { bindChatDirect(); });
+    }
+    if (el("btn-execute-receipt") && typeof el("btn-execute-receipt").addEventListener === "function") {
+      el("btn-execute-receipt").addEventListener("click", () => { executeWithReceipt(); });
+    }
+    if (el("btn-bind-pubkey") && typeof el("btn-bind-pubkey").addEventListener === "function") {
+      el("btn-bind-pubkey").addEventListener("click", () => { bindApproverDirect(); });
+    }
+    if (el("btn-backup-create") && typeof el("btn-backup-create").addEventListener === "function") {
+      el("btn-backup-create").addEventListener("click", () => { createBackupDirect(); });
+    }
+    if (el("btn-copy-challenge") && typeof el("btn-copy-challenge").addEventListener === "function") {
+      el("btn-copy-challenge").addEventListener("click", async () => {
+        const cp = el("challenge-preview");
+        const txt = cp ? cp.value.trim() : "";
+        if (!txt) return showFeedback("当前暂无可复制的 Challenge。", true);
+        try {
+          if (root.navigator && root.navigator.clipboard) await root.navigator.clipboard.writeText(txt);
+          showFeedback("已复制 Challenge JSON，请粘贴到独立设备的离线签批器进行核对与签发。", false);
+        } catch (_) {
+          showFeedback("请手动全选复制 Challenge 文本框中的 JSON。", false);
+        }
+      });
+    }
+
+    return {
+      refresh,
+      selectScope,
+      selectTab,
+      setDraftForScope,
+      submitProposal,
+      withdrawProposal,
+      inspectRule,
+      requestRollback,
+      createProjectDirect,
+      bindChatDirect,
+      prepareProposalChallenge,
+      executeWithReceipt,
+      bindApproverDirect,
+      createBackupDirect,
+      getContext: () => ({ ...ctx, draftsByScope: { ...ctx.draftsByScope } }),
+    };
+  }
+
+  root.MuseLatchEditableUI = {
+    createEditableController,
+    pickValidScope,
+    detectBoundaryCrossed,
+  };
+
+  if (typeof root.document !== "undefined" && root.MUSELATCH_AUTO_BOOT !== false) {
+    const boot = () => {
+      let adapter = root.MUSELATCH_CUSTOM_ADAPTER || null;
+      if (!adapter && typeof root.createNeroEditableAdapter === "function" && root.location && String(root.location.protocol || "").startsWith("http")) {
+        adapter = root.createNeroEditableAdapter("");
+      } else if (!adapter && typeof root.createNeroReadOnlyAdapter === "function") {
+        const loader = typeof root.MUSELATCH_LOAD_SNAPSHOT === "function"
+          ? root.MUSELATCH_LOAD_SNAPSHOT
+          : async () => root.MUSELATCH_SNAPSHOT || null;
+        adapter = root.createNeroReadOnlyAdapter(loader);
+      }
+      if (adapter) {
+        const ctrl = createEditableController({ document: root.document, adapter });
+        root.MuseLatchAppInstance = ctrl;
+        ctrl.refresh();
+      }
+    };
+    if (root.document.readyState === "loading" && typeof root.document.addEventListener === "function") {
+      root.document.addEventListener("DOMContentLoaded", boot);
+    } else {
+      boot();
+    }
+  }
+})(globalThis);
+</script>
+</body>
+</html>

@@ -1,3 +1,0 @@
-a7ed488f6a37b9219ce4a93a8645f2c4e53b5b1c7cce5e48d2a41708ad413ba0  MuseLatch-Lite-2.1.zip
-a0cbb3ff6280130d9b4bf7382175f9f5e9462a889ab1f3f0b8dbbec3e120b157  MuseLatch-Lite-v2.1.md
-5afefb5b581f28bfb92a34687e8d877e7417bd93b719e64abbf1343af9ddab2c  MuseLatch-Lite-v2.2-trial.md

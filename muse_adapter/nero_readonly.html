@@ -1,0 +1,743 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MuseLatch 0.3 · 只读快照视图（Nero）</title>
+<style>
+:root{
+  --bg:#f2f3f5;
+  --glass:rgba(255,255,255,.72);
+  --glass-strong:rgba(255,255,255,.86);
+  --glass-subtle:rgba(244,245,247,.62);
+  --glass-inset:rgba(255,255,255,.88);
+  --border:rgba(20,22,25,.09);
+  --border-hover:rgba(20,22,25,.18);
+  --ink:#141517;
+  --ink-2:#45484d;
+  --ink-3:#6b6f76;
+  --accent:#18191c;
+  --accent-hover:#313338;
+  --danger:#9e3223;
+  --danger-bg:rgba(253,242,240,.9);
+  --danger-border:rgba(204,116,104,.4);
+  --warn:#7a5200;
+  --warn-bg:rgba(251,247,235,.92);
+  --warn-border:rgba(202,168,88,.42);
+  --ok-bg:rgba(236,246,239,.88);
+  --ok-ink:#1e5631;
+  --ok-border:rgba(92,160,114,.35);
+  --shadow-sm:0 1px 0 var(--glass-inset) inset,0 2px 10px rgba(15,18,24,.04);
+  --shadow-md:0 1px 0 var(--glass-inset) inset,0 10px 28px rgba(15,18,24,.08);
+  --blur:blur(16px) saturate(140%);
+  --radius-sm:9px;
+  --radius-md:13px;
+  --radius-lg:17px;
+  --t-fast:180ms;
+  --ease:cubic-bezier(.22,.61,.36,1);
+}
+*{box-sizing:border-box}
+html,body{
+  margin:0;padding:0;min-height:100%;
+  background:
+    radial-gradient(900px 520px at 12% -8%,rgba(255,255,255,.92),transparent 62%),
+    radial-gradient(760px 460px at 92% 4%,rgba(226,229,235,.68),transparent 60%),
+    var(--bg);
+  background-attachment:fixed;
+  color:var(--ink);
+  font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+button,input{
+  font:inherit;color:inherit;
+  background:var(--glass-strong);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+}
+button{
+  cursor:pointer;padding:6px 12px;font-weight:500;
+  transition:transform var(--t-fast) var(--ease),background var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease);
+}
+button:hover:not(:disabled){
+  background:rgba(255,255,255,.96);border-color:var(--border-hover);
+  box-shadow:0 4px 12px rgba(15,18,24,.06);transform:translateY(-1px);
+}
+input{padding:7px 11px;width:100%}
+header{
+  position:sticky;top:0;z-index:20;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:11px 24px;
+  background:rgba(255,255,255,.76);
+  backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
+  border-bottom:1px solid var(--border);
+  box-shadow:0 1px 0 rgba(255,255,255,.75) inset,0 4px 18px rgba(15,18,24,.03);
+}
+.brand-wrap{display:flex;align-items:center;gap:9px}
+.logo{
+  display:grid;place-items:center;width:26px;height:26px;border-radius:8px;
+  background:var(--ink);color:#fff;font-weight:700;font-size:14px;
+}
+.brand-title{font-size:14.5px;font-weight:600}
+.readonly-pill{
+  display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;
+  background:var(--ok-bg);border:1px solid var(--ok-border);color:var(--ok-ink);
+  font-size:12px;font-weight:600;
+}
+.header-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.meta-pill{
+  display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;
+  background:var(--glass-subtle);border:1px solid var(--border);
+  font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums;
+}
+.banner{
+  max-width:1180px;margin:14px auto 0;padding:11px 16px;border-radius:var(--radius-md);
+  backdrop-filter:var(--blur);display:flex;align-items:center;justify-content:space-between;gap:12px;
+  font-size:13px;box-shadow:var(--shadow-sm);
+}
+.banner-notice{background:var(--glass);border:1px solid var(--border);color:var(--ink-2)}
+.banner-warn{background:var(--warn-bg);border:1px solid var(--warn-border);color:var(--warn);font-weight:500}
+.banner-danger{background:var(--danger-bg);border:1px solid var(--danger-border);color:var(--danger);font-weight:500}
+.hidden{display:none!important}
+main{
+  display:grid;grid-template-columns:264px minmax(0,1fr);gap:24px;
+  max-width:1180px;margin:0 auto;padding:18px 24px 56px;align-items:start;
+}
+#side-wrap{
+  position:sticky;top:68px;background:var(--glass);backdrop-filter:var(--blur);
+  border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px 12px;box-shadow:var(--shadow-sm);
+}
+.nav-section{margin-bottom:14px}
+.nav-section h3{margin:0 0 6px;padding:0 8px;font-size:11.5px;letter-spacing:.6px;color:var(--ink-3);text-transform:uppercase}
+.nav-item{
+  display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;
+  padding:7px 10px;margin:2px 0;background:transparent;border:1px solid transparent;border-radius:var(--radius-sm);
+  color:var(--ink-2);font-size:13px;
+}
+.nav-item:hover{background:var(--glass-strong);color:var(--ink)}
+.nav-item.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+.nav-child{padding-left:20px;font-size:12.5px}
+.panel{
+  background:var(--glass);backdrop-filter:var(--blur);
+  border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;box-shadow:var(--shadow-sm);
+}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab-btn.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+.rule-card{
+  background:var(--glass-strong);border:1px solid var(--border);border-radius:var(--radius-md);
+  padding:14px 16px;margin-bottom:10px;transition:transform var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease);
+}
+.rule-card:hover{transform:translateY(-1px);box-shadow:var(--shadow-md)}
+.rule-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.rule-key{font-weight:600;font-size:14px}
+.badges{display:flex;gap:6px;flex-wrap:wrap}
+.badge{
+  display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;
+  font-size:11.5px;background:var(--glass-subtle);border:1px solid var(--border);color:var(--ink-2);
+}
+.badge-lock{background:var(--warn-bg);border-color:var(--warn-border);color:var(--warn)}
+.badge-future{background:rgba(235,243,255,.9);border-color:rgba(100,145,210,.35);color:#1d4e89}
+.badge-expired{background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger)}
+.rule-text{margin:0;white-space:pre-wrap;word-break:break-word;color:var(--ink)}
+.rule-meta{margin-top:8px;font-size:12px;color:var(--ink-3);display:flex;gap:12px;flex-wrap:wrap}
+.empty-box{
+  padding:28px 18px;text-align:center;color:var(--ink-3);
+  background:var(--glass-subtle);border:1px dashed var(--border-hover);border-radius:var(--radius-md);
+}
+@media (max-width:820px){main{grid-template-columns:1fr}#side-wrap{position:static}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand-wrap">
+    <span class="logo">M</span>
+    <span class="brand-title">MuseLatch · 指令库</span>
+    <span class="readonly-pill" id="readonly-badge">只读快照</span>
+  </div>
+  <div class="header-meta">
+    <span class="meta-pill" id="meta-rev">ledger_rev: -</span>
+    <span class="meta-pill" id="meta-seq">export_seq: -</span>
+    <span class="meta-pill" id="meta-snapshot-at">snapshot_at: -</span>
+    <button type="button" id="btn-refresh">刷新快照</button>
+  </div>
+</header>
+
+<div class="banner banner-notice" id="readonly-notice">只读展示快照，仅用于空间展示，不可作为执行授权依据。</div>
+<div class="banner banner-danger hidden" id="stale-banner"></div>
+<div class="banner banner-warn hidden" id="boundary-banner"></div>
+
+<main>
+  <aside id="side-wrap">
+    <nav id="side-nav" aria-label="范围导航"></nav>
+  </aside>
+  <section class="panel" id="main-panel">
+    <div class="toolbar">
+      <div>
+        <h2 id="scope-title" style="margin:0;font-size:17px">加载中…</h2>
+        <div id="scope-subtitle" style="font-size:12.5px;color:var(--ink-3)"></div>
+      </div>
+      <div class="tabs" id="tab-bar">
+        <button type="button" class="tab-btn active" data-tab="rules">规则视图</button>
+        <button type="button" class="tab-btn" data-tab="proposals">待核实提议</button>
+        <button type="button" class="tab-btn" data-tab="history">变更历史</button>
+      </div>
+    </div>
+    <div style="margin-bottom:14px">
+      <input type="search" id="search-input" placeholder="按规则键或原文关键词筛选（只读）">
+    </div>
+    <div id="content-area"></div>
+  </section>
+</main>
+
+<script src="./nero_adapter.js"></script>
+<script id="nero-readonly-app">
+(function (root) {
+  "use strict";
+
+  function esc(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function formatMs(ms) {
+    if (ms == null) return "-";
+    try {
+      return new Date(ms).toISOString();
+    } catch (_) {
+      return String(ms);
+    }
+  }
+
+  function isValidScope(state, scope) {
+    if (!state || !scope) return false;
+    if (scope === "global") return true;
+    if (scope.startsWith("p:")) {
+      const pid = scope.slice(2);
+      return (state.projects || []).some((p) => p.id === pid);
+    }
+    if (scope.startsWith("c:")) {
+      const parts = scope.split(":");
+      if (parts.length !== 3) return false;
+      const cid = parts[1];
+      const ep = Number(parts[2]);
+      return (state.chats || []).some((c) => c.id === cid && Number(c.epoch) === ep);
+    }
+    return false;
+  }
+
+  function pickValidInitialScope(state, preferredScope) {
+    if (preferredScope && isValidScope(state, preferredScope)) {
+      return preferredScope;
+    }
+    // If previous chat moved epoch, follow the same chat_id on its new epoch if still present
+    if (preferredScope && preferredScope.startsWith("c:")) {
+      const cid = preferredScope.split(":")[1];
+      const moved = (state.chats || []).find((c) => c.id === cid);
+      if (moved) return "c:" + moved.id + ":" + moved.epoch;
+    }
+    if (state.chats && state.chats.length > 0) {
+      const c0 = state.chats[0];
+      return "c:" + c0.id + ":" + c0.epoch;
+    }
+    if (state.projects && state.projects.length > 0) {
+      return "p:" + state.projects[0].id;
+    }
+    return "global";
+  }
+
+  function detectBoundaryCrossed(state, eff, nowMs) {
+    const snapMs = state.snapshot_at_ms;
+    if (snapMs == null || nowMs == null) return null;
+    if (eff && eff.next_transition_ms != null && nowMs >= eff.next_transition_ms) {
+      return {
+        reason: "effective_transition_crossed",
+        boundary_ms: eff.next_transition_ms,
+        message: "本地时间已跨越当前对话临时规则时间边界（" + formatMs(eff.next_transition_ms) + "），快照可能已滞后，请重新拉取最新快照。",
+      };
+    }
+    for (const r of state.rules || []) {
+      if (r.pending_activation && r.effective_at != null && nowMs >= r.effective_at) {
+        return {
+          reason: "rule_activation_crossed",
+          rule_id: r.id,
+          boundary_ms: r.effective_at,
+          message: "本地时间已跨越规则「" + r.key + "」生效起点（" + formatMs(r.effective_at) + "），请重新拉取最新快照。",
+        };
+      }
+      if (r.enabled && r.until != null && nowMs >= r.until) {
+        return {
+          reason: "rule_expiry_crossed",
+          rule_id: r.id,
+          boundary_ms: r.until,
+          message: "本地时间已跨越临时规则「" + r.key + "」失效时间（" + formatMs(r.until) + "），请重新拉取最新快照。",
+        };
+      }
+    }
+    return null;
+  }
+
+  function createReadOnlyController(options) {
+    const doc = options.document || root.document;
+    const adapter = options.adapter;
+    const nowFn = options.nowFn || (() => Date.now());
+
+    const ctx = {
+      state: null,
+      effective: null,
+      scope: null,
+      tab: "rules",
+      search: "",
+      error: null,
+      boundaryWarning: null,
+    };
+
+    function el(id) {
+      return doc.getElementById(id);
+    }
+
+    function renderErrorState(err) {
+      ctx.error = err;
+      ctx.state = null;
+      ctx.effective = null;
+      const revEl = el("meta-rev");
+      const seqEl = el("meta-seq");
+      const atEl = el("meta-snapshot-at");
+      if (revEl) revEl.textContent = "ledger_rev: -";
+      if (seqEl) seqEl.textContent = "export_seq: -";
+      if (atEl) atEl.textContent = "snapshot_at: -";
+
+      const staleEl = el("stale-banner");
+      if (staleEl) {
+        staleEl.className = "banner banner-danger";
+        staleEl.textContent = "无法加载只读快照：" + (err && err.message ? err.message : "快照缺失或读取失败") + "（不会回退到演示假数据）。";
+      }
+      const bEl = el("boundary-banner");
+      if (bEl) {
+        bEl.className = "banner banner-warn hidden";
+        bEl.textContent = "";
+      }
+      const nav = el("side-nav");
+      if (nav) nav.innerHTML = '<div class="empty-box">暂无可用范围</div>';
+      const title = el("scope-title");
+      if (title) title.textContent = "暂无只读快照";
+      const sub = el("scope-subtitle");
+      if (sub) sub.textContent = "请由主 Muse 同步最新只读快照后刷新。";
+      const area = el("content-area");
+      if (area) {
+        area.innerHTML =
+          '<div class="empty-box" data-state="error">' +
+          "<strong>快照缺失或加载失败</strong><br>" +
+          esc(err && err.message ? err.message : "未获取到有效只读快照") +
+          "</div>";
+      }
+    }
+
+    function renderNav() {
+      const nav = el("side-nav");
+      if (!nav || !ctx.state) return;
+      const st = ctx.state;
+      const parts = [];
+      parts.push('<div class="nav-section"><h3>全局</h3>');
+      parts.push(
+        '<button type="button" class="nav-item' +
+          (ctx.scope === "global" ? " active" : "") +
+          '" data-scope="global">全局规则</button>'
+      );
+      parts.push("</div>");
+
+      parts.push('<div class="nav-section"><h3>项目与对话</h3>');
+      if (!st.projects || st.projects.length === 0) {
+        parts.push('<div style="padding:6px 10px;font-size:12px;color:var(--ink-3)">暂无项目</div>');
+      } else {
+        for (const p of st.projects) {
+          const pScope = "p:" + p.id;
+          parts.push(
+            '<button type="button" class="nav-item' +
+              (ctx.scope === pScope ? " active" : "") +
+              '" data-scope="' + esc(pScope) + '">' + esc(p.name) + "</button>"
+          );
+          const pChats = (st.chats || []).filter((c) => c.project === p.id);
+          for (const c of pChats) {
+            const cScope = "c:" + c.id + ":" + c.epoch;
+            parts.push(
+              '<button type="button" class="nav-item nav-child' +
+                (ctx.scope === cScope ? " active" : "") +
+                '" data-scope="' + esc(cScope) + '">' + esc(c.name) + " (e" + esc(c.epoch) + ")</button>"
+            );
+          }
+        }
+      }
+      const unassigned = (st.chats || []).filter((c) => !c.project);
+      if (unassigned.length > 0) {
+        parts.push('<div style="margin-top:8px;padding:0 8px;font-size:11.5px;color:var(--ink-3)">未分配对话</div>');
+        for (const c of unassigned) {
+          const cScope = "c:" + c.id + ":" + c.epoch;
+          parts.push(
+            '<button type="button" class="nav-item nav-child' +
+              (ctx.scope === cScope ? " active" : "") +
+              '" data-scope="' + esc(cScope) + '">' + esc(c.name) + " (e" + esc(c.epoch) + ")</button>"
+          );
+        }
+      }
+      parts.push("</div>");
+      nav.innerHTML = parts.join("");
+    }
+
+    function renderRulesTab() {
+      const st = ctx.state;
+      const q = (ctx.search || "").trim().toLowerCase();
+      const blocks = [];
+
+      if (ctx.scope && ctx.scope.startsWith("c:") && ctx.effective) {
+        const effRules = (ctx.effective.rules || []).filter((r) =>
+          !q || (r.key + " " + r.text + " " + r.scope).toLowerCase().includes(q)
+        );
+        blocks.push(
+          '<div style="margin-bottom:10px;font-size:12.5px;color:var(--ink-2)">' +
+            "快照时刻有效规则（共 " + effRules.length + " 条，仅只读展示，不作为执行授权依据）" +
+          "</div>"
+        );
+        if (effRules.length === 0) {
+          blocks.push('<div class="empty-box" data-state="empty">该对话在快照时刻暂无生效规则</div>');
+        } else {
+          for (const r of effRules) {
+            blocks.push(renderRuleCard(r, "快照生效"));
+          }
+        }
+        // Also surface any future/expired rules targeting this chat or its project/global so user sees status clearly
+        const chatId = ctx.scope.split(":")[1];
+        const chatObj = (st.chats || []).find((c) => c.id === chatId);
+        const relatedScopes = new Set(["global", ctx.scope]);
+        if (chatObj && chatObj.project) relatedScopes.add("p:" + chatObj.project);
+        const nonActive = (st.rules || []).filter(
+          (r) =>
+            relatedScopes.has(r.scope) &&
+            (r.pending_activation || r.expired || !r.enabled) &&
+            (!q || (r.key + " " + r.text + " " + r.scope).toLowerCase().includes(q))
+        );
+        if (nonActive.length > 0) {
+          blocks.push('<h4 style="margin:18px 0 8px;font-size:13px;color:var(--ink-3)">未生效 / 未来 / 已过期规则（只读参考）</h4>');
+          for (const r of nonActive) {
+            blocks.push(renderRuleCard(r, r.pending_activation ? "未到生效起点" : (r.expired ? "已过期" : "已暂停")));
+          }
+        }
+      } else {
+        const scoped = (st.rules || []).filter(
+          (r) =>
+            r.scope === ctx.scope &&
+            (!q || (r.key + " " + r.text + " " + r.scope).toLowerCase().includes(q))
+        );
+        if (scoped.length === 0) {
+          blocks.push('<div class="empty-box" data-state="empty">当前范围暂无规则</div>');
+        } else {
+          for (const r of scoped) {
+            const label = r.pending_activation ? "未到生效起点" : (r.expired ? "已过期" : (r.enabled ? "快照生效" : "已暂停"));
+            blocks.push(renderRuleCard(r, label));
+          }
+        }
+      }
+      return blocks.join("");
+    }
+
+    function renderRuleCard(r, statusLabel) {
+      const badges = [];
+      badges.push('<span class="badge">' + esc(r.scope) + "</span>");
+      badges.push('<span class="badge">v' + esc(r.version) + "</span>");
+      if (r.locked) badges.push('<span class="badge badge-lock">锁定全局</span>');
+      if (r.pending_activation) badges.push('<span class="badge badge-future">未到生效起点</span>');
+      else if (r.expired) badges.push('<span class="badge badge-expired">已过期</span>');
+      else badges.push('<span class="badge">' + esc(statusLabel) + "</span>");
+      if (r.until != null) badges.push('<span class="badge">临时至 ' + esc(formatMs(r.until)) + "</span>");
+
+      return (
+        '<article class="rule-card" data-rule-id="' + esc(r.id) + '" data-rule-enabled="' + String(Boolean(r.enabled)) + '">' +
+          '<div class="rule-head">' +
+            '<span class="rule-key">' + esc(r.key) + "</span>" +
+            '<div class="badges">' + badges.join("") + "</div>" +
+          "</div>" +
+          '<p class="rule-text">' + esc(r.text) + "</p>" +
+          '<div class="rule-meta">' +
+            "<span>ID: " + esc(r.id) + "</span>" +
+            (r.effective_at != null ? "<span>生效起点: " + esc(formatMs(r.effective_at)) + "</span>" : "") +
+            (r.until != null ? "<span>失效时刻: " + esc(formatMs(r.until)) + "</span>" : "") +
+          "</div>" +
+        "</article>"
+      );
+    }
+
+    function renderProposalsTab() {
+      const list = (ctx.state && ctx.state.pending_proposals) || [];
+      if (list.length === 0) {
+        return '<div class="empty-box" data-state="empty">当前暂无待核实提议</div>';
+      }
+      return list
+        .map(
+          (p) =>
+            '<article class="rule-card" data-proposal-id="' + esc(p.id) + '">' +
+              '<div class="rule-head">' +
+                '<span class="rule-key">' + esc(p.rule_key) + "</span>" +
+                '<div class="badges">' +
+                  '<span class="badge">' + esc(p.target_scope) + "</span>" +
+                  '<span class="badge badge-lock">' + esc(p.status) + "</span>" +
+                  '<span class="badge">正文已脱敏（只读摘要）</span>' +
+                "</div>" +
+              "</div>" +
+              '<p class="rule-text" style="color:var(--ink-3)">未核实提议正文不在只读空间展示；请由主 Muse 核验并经可信授权后正式写入。</p>' +
+              '<div class="rule-meta"><span>提议 ID: ' + esc(p.id) + "</span><span>来源: " + esc(p.source_type) + "</span></div>" +
+            "</article>"
+        )
+        .join("");
+    }
+
+    function renderHistoryTab() {
+      const hist = ((ctx.state && ctx.state.history) || []).slice().reverse();
+      if (hist.length === 0) {
+        return '<div class="empty-box" data-state="empty">暂无变更历史</div>';
+      }
+      return hist
+        .map(
+          (h) =>
+            '<article class="rule-card" data-rev="' + esc(h.rev) + '">' +
+              '<div class="rule-head">' +
+                '<span class="rule-key">rev #' + esc(h.rev) + " · " + esc(h.type) + "</span>" +
+                '<div class="badges">' +
+                  '<span class="badge">' + esc(h.source_type || h.channel) + "</span>" +
+                  '<span class="badge">' + esc(formatMs(h.at)) + "</span>" +
+                "</div>" +
+              "</div>" +
+              '<div class="rule-meta">' +
+                (h.after && h.after.key ? "<span>规则键: " + esc(h.after.key) + "</span>" : "") +
+                (h.after && h.after.scope ? "<span>范围: " + esc(h.after.scope) + "</span>" : "") +
+                (h.after && h.after.version ? "<span>版本: v" + esc(h.after.version) + "</span>" : "") +
+              "</div>" +
+            "</article>"
+        )
+        .join("");
+    }
+
+    function render() {
+      if (!ctx.state) return;
+      const st = ctx.state;
+      const revEl = el("meta-rev");
+      const seqEl = el("meta-seq");
+      const atEl = el("meta-snapshot-at");
+      const noticeEl = el("readonly-notice");
+      const staleEl = el("stale-banner");
+      const bEl = el("boundary-banner");
+
+      if (revEl) revEl.textContent = "ledger_rev: #" + st.rev;
+      if (seqEl) seqEl.textContent = "export_seq: #" + (st.export_seq ?? "-");
+      if (atEl) atEl.textContent = "snapshot_at: " + (st.snapshot_at || "-");
+      if (noticeEl) noticeEl.textContent = st.read_only_notice || "只读展示快照，仅用于空间展示，不可作为执行授权依据。";
+
+      if (staleEl) {
+        if (st.possibly_stale) {
+          staleEl.className = "banner banner-danger";
+          staleEl.textContent =
+            "警告：当前空间快照可能已过期（possibly_stale=true），上次同步失败保留旧版" +
+            (st.sync_error ? "：" + st.sync_error : "") +
+            "。";
+        } else {
+          staleEl.className = "banner banner-danger hidden";
+          staleEl.textContent = "";
+        }
+      }
+
+      ctx.boundaryWarning = detectBoundaryCrossed(st, ctx.effective, nowFn());
+      if (bEl) {
+        if (ctx.boundaryWarning) {
+          bEl.className = "banner banner-warn";
+          bEl.textContent = ctx.boundaryWarning.message;
+        } else {
+          bEl.className = "banner banner-warn hidden";
+          bEl.textContent = "";
+        }
+      }
+
+      renderNav();
+
+      const title = el("scope-title");
+      const sub = el("scope-subtitle");
+      if (ctx.scope === "global") {
+        if (title) title.textContent = "全局规则（只读快照）";
+        if (sub) sub.textContent = "作用域：global";
+      } else if (ctx.scope && ctx.scope.startsWith("p:")) {
+        const pid = ctx.scope.slice(2);
+        const proj = (st.projects || []).find((p) => p.id === pid);
+        if (title) title.textContent = (proj ? proj.name : pid) + " · 项目规则（只读快照）";
+        if (sub) sub.textContent = "作用域：" + ctx.scope;
+      } else if (ctx.scope && ctx.scope.startsWith("c:")) {
+        const cid = ctx.scope.split(":")[1];
+        const chat = (st.chats || []).find((c) => c.id === cid);
+        if (title) title.textContent = (chat ? chat.name : cid) + " · 对话有效规则（只读快照）";
+        if (sub) sub.textContent = "作用域：" + ctx.scope + (ctx.effective ? " · stamp: " + ctx.effective.stamp : "");
+      }
+
+      const area = el("content-area");
+      if (area) {
+        if (ctx.tab === "proposals") area.innerHTML = renderProposalsTab();
+        else if (ctx.tab === "history") area.innerHTML = renderHistoryTab();
+        else area.innerHTML = renderRulesTab();
+      }
+    }
+
+    let reqToken = 0;
+
+    async function loadConsistentPair(preferredScope) {
+      // Prefer single-snapshot readBundle() to guarantee zero cross-version mixing
+      if (typeof adapter.readBundle === "function") {
+        const probe = await adapter.readBundle(null);
+        const scope = pickValidInitialScope(probe.state, preferredScope);
+        if (scope.startsWith("c:")) {
+          const cid = scope.split(":")[1];
+          const bundle = await adapter.readBundle(cid);
+          const finalScope = pickValidInitialScope(bundle.state, scope);
+          return { state: bundle.state, effective: bundle.effective, scope: finalScope };
+        }
+        return { state: probe.state, effective: null, scope };
+      }
+      // Fallback for custom adapters without readBundle: retry once if rev/seq drifted
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const state = await adapter.read();
+        const scope = pickValidInitialScope(state, preferredScope);
+        let eff = null;
+        if (scope.startsWith("c:")) {
+          eff = await adapter.effective(scope.split(":")[1]);
+          if (eff && (eff.rev !== state.rev || eff.export_seq !== state.export_seq)) {
+            continue;
+          }
+        }
+        return { state, effective: eff, scope };
+      }
+      const err = new Error("读取快照期间发生版本切换（rev/export_seq 不一致），已阻止跨版本混显，请重试刷新。");
+      err.code = "VERSION_MISMATCH";
+      throw err;
+    }
+
+    async function refresh() {
+      const myToken = ++reqToken;
+      try {
+        const pair = await loadConsistentPair(ctx.scope);
+        if (myToken !== reqToken) return { ok: true, stale_ignored: true };
+        ctx.error = null;
+        ctx.state = pair.state;
+        ctx.scope = pair.scope;
+        ctx.effective = pair.effective;
+        render();
+        return { ok: true, scope: ctx.scope, state: ctx.state, effective: ctx.effective, boundaryWarning: ctx.boundaryWarning };
+      } catch (err) {
+        if (myToken !== reqToken) return { ok: false, stale_ignored: true };
+        renderErrorState(err);
+        return { ok: false, error: err };
+      }
+    }
+
+    async function selectScope(scope) {
+      if (!ctx.state) return;
+      const myToken = ++reqToken;
+      const targetScope = pickValidInitialScope(ctx.state, scope);
+      try {
+        const pair = await loadConsistentPair(targetScope);
+        if (myToken !== reqToken) return;
+        ctx.error = null;
+        ctx.state = pair.state;
+        ctx.scope = pair.scope;
+        ctx.effective = pair.effective;
+        render();
+      } catch (err) {
+        if (myToken !== reqToken) return;
+        renderErrorState(err);
+      }
+    }
+
+    function updateTabButtons() {
+      const bar = el("tab-bar");
+      if (bar && typeof bar.querySelectorAll === "function") {
+        for (const btn of bar.querySelectorAll(".tab-btn")) {
+          const t = btn.getAttribute("data-tab");
+          if (btn.classList) btn.classList.toggle("active", t === ctx.tab);
+        }
+      }
+    }
+
+    function selectTab(tab) {
+      ctx.tab = tab;
+      updateTabButtons();
+      render();
+    }
+
+    function setSearch(q) {
+      ctx.search = q || "";
+      render();
+    }
+
+    // Wire DOM event listeners (refresh, scope nav, tab clicks, search)
+    const refreshBtn = el("btn-refresh");
+    if (refreshBtn && typeof refreshBtn.addEventListener === "function") {
+      refreshBtn.addEventListener("click", () => { refresh(); });
+    }
+    const navEl = el("side-nav");
+    if (navEl && typeof navEl.addEventListener === "function") {
+      navEl.addEventListener("click", (ev) => {
+        const target = ev && ev.target;
+        const sc = target && target.getAttribute && target.getAttribute("data-scope");
+        if (sc) selectScope(sc);
+      });
+    }
+    const tabBar = el("tab-bar");
+    if (tabBar && typeof tabBar.addEventListener === "function") {
+      tabBar.addEventListener("click", (ev) => {
+        const target = ev && ev.target;
+        const tab = target && target.getAttribute && target.getAttribute("data-tab");
+        if (tab) selectTab(tab);
+      });
+    }
+    const searchEl = el("search-input");
+    if (searchEl && typeof searchEl.addEventListener === "function") {
+      searchEl.addEventListener("input", (ev) => {
+        setSearch(ev && ev.target ? ev.target.value : "");
+      });
+    }
+
+    return {
+      refresh,
+      selectScope,
+      selectTab,
+      setSearch,
+      getContext: () => ({ ...ctx }),
+    };
+  }
+
+  root.MuseLatchReadOnlyUI = {
+    createReadOnlyController,
+    pickValidInitialScope,
+    detectBoundaryCrossed,
+  };
+
+  // Reliable auto-boot in browser (always renders snapshot or explicit empty/error state, never stuck on "加载中…")
+  if (typeof root.document !== "undefined" && typeof root.createNeroReadOnlyAdapter === "function") {
+    if (root.MUSELATCH_AUTO_BOOT !== false) {
+      const boot = () => {
+        const loader =
+          typeof root.MUSELATCH_LOAD_SNAPSHOT === "function"
+            ? root.MUSELATCH_LOAD_SNAPSHOT
+            : async () => root.MUSELATCH_SNAPSHOT || null;
+        const adapter = root.createNeroReadOnlyAdapter(loader);
+        const ctrl = createReadOnlyController({ document: root.document, adapter });
+        root.MuseLatchReadOnlyInstance = ctrl;
+        ctrl.refresh();
+      };
+      if (root.document.readyState === "loading" && typeof root.document.addEventListener === "function") {
+        root.document.addEventListener("DOMContentLoaded", boot);
+      } else {
+        boot();
+      }
+    }
+  }
+})(globalThis);
+</script>
+</body>
+</html>
